@@ -26,3 +26,11 @@ Derleme gerekmez: `prototip/index.html` dosyasını tarayıcıda aç.
 - Zemberek-NLP **kodu** Apache 2.0; [SSS](https://github.com/ahmetaa/zemberek-nlp/wiki/FAQ) kapalı kaynaklı ticari üründe kullanıma izin verildiğini söylüyor (dağıtım koşullarına uyulmak şartıyla).
 - Sözlük **verisinin** (ana sözlük / kelime listesi) lisansı SSS'de geçmiyor; bu **doğrulanmadı**. Yayından önce depodaki LICENSE dosyası ve veri dosyalarının kendi notları okunmalı. Belirsiz kalırsa belgedeki plana göre kendi listemizi hazırlarız.
 - Proje bakım modunda (son sürüm 0.17.1, 2019).
+
+## Hurda Arena (`araba-savasi/`)
+
+Ayrı bir oyun fikri: yukarıdan bakışlı araba savaşı (demolition derby). Araçlar birbirine çarparak hasar verir, sona kalan kazanır. Derleme gerekmez: `araba-savasi/index.html` dosyasını tarayıcıda aç.
+
+- Klavye: W/S veya ↑/↓ gaz-fren-geri, A/D veya ←/→ direksiyon, Boşluk nitro. Telefonda sol tarafta sanal joystick, sağda NİTRO ve GERİ düğmeleri.
+- Hasar çarpışma yerine göre değişir: ön tampon ×0,35, arka ×1,1, yan ×1,35. Duvara itilen aracın ölümü iten araca yazılır.
+- 3/5/7 bot rakip, üç zorluk. Botlar birbirine de saldırır, kendilerine vuranı hedef alır, canı azalınca onarım kutusuna gider.
