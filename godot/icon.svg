@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <pattern id="h" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="40" height="40" fill="#1a1510"/>
+      <rect width="20" height="40" fill="#f2c230"/>
+    </pattern>
+    <clipPath id="c"><rect x="8" y="8" width="240" height="240" rx="44"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect x="0" y="0" width="256" height="256" fill="#86653f"/>
+    <rect x="0" y="0" width="256" height="34" fill="url(#h)"/>
+    <rect x="0" y="222" width="256" height="34" fill="url(#h)"/>
+    <ellipse cx="128" cy="176" rx="96" ry="12" fill="#000" opacity=".3"/>
+    <path d="M30 150 L44 118 L84 112 L104 82 L168 82 L190 112 L222 120 L228 150 Z" fill="#c8372a"/>
+    <path d="M112 90 L162 90 L178 112 L100 112 Z" fill="#24313c"/>
+    <path d="M30 150 L24 166 L232 166 L228 150 Z" fill="#1f1c1a"/>
+    <rect x="12" y="138" width="40" height="30" rx="4" fill="#5d6166"/>
+    <circle cx="78" cy="166" r="24" fill="#151313"/>
+    <circle cx="78" cy="166" r="11" fill="#a3a6ab"/>
+    <circle cx="186" cy="166" r="24" fill="#151313"/>
+    <circle cx="186" cy="166" r="11" fill="#a3a6ab"/>
+    <circle cx="140" cy="132" r="15" fill="#efe9dc"/>
+    <text x="140" y="138" font-family="Arial, sans-serif" font-weight="700" font-size="17" text-anchor="middle" fill="#141210">13</text>
+    <path d="M200 92 l10 -14 l4 12 l14 -6 l-8 12 l12 6 l-14 2" fill="#f2c230"/>
+  </g>
+</svg>

@@ -38,3 +38,7 @@ Ayrı bir oyun fikri: yukarıdan bakışlı araba savaşı (demolition derby). A
 ## 3B modeller (`blender/`)
 
 Hurda Arena'nın 3B sürümü için Blender'da üretilmiş araçlar, arena ve toplanabilirler (`.blend` + `.glb`). Ayrıntılar: [blender/README.md](blender/README.md).
+
+## Hurda Arena 3B, Android (`godot/`)
+
+Blender modelleriyle yapılmış Godot 4.7 projesi: süspansiyonlu araç fiziği, bölgeye göre hasar ve ezilme, kopan parçalar, botlar, dokunmatik kontroller. APK derleme ve ayrıntılar: [godot/README.md](godot/README.md).

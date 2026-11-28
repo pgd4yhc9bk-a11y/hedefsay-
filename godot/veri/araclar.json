@@ -1,0 +1,264 @@
+{
+  "birim": "metre",
+  "blender_eksenleri": "Z yukarı, araç önü -Y, sol +X",
+  "gltf_eksenleri": "Y yukarı, araç önü +Z, sol +X (Blender (x,y,z) -> glTF (x,z,-y))",
+  "kir_katmani": "COLOR_0 (Kir): taban rengiyle çarpılır",
+  "araclar": {
+    "tosun": {
+      "ad": "Tosun",
+      "tip": "Sedan",
+      "kutle_kg": 1300,
+      "boya_malzemesi": "Boya_tosun",
+      "yaris_no": "13",
+      "plaka": "34 HRD 13",
+      "uzunluk_m": 4.5,
+      "genislik_m": 1.94,
+      "yukseklik_m": 1.42,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          -0.02,
+          0.85
+        ],
+        "boyut": [
+          1.94,
+          4.4,
+          1.14
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.34,
+        "genislik": 0.26,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.8,
+            -1.38,
+            0.34
+          ],
+          "Teker_OnSag": [
+            -0.8,
+            -1.38,
+            0.34
+          ],
+          "Teker_ArkaSol": [
+            0.8,
+            1.4,
+            0.34
+          ],
+          "Teker_ArkaSag": [
+            -0.8,
+            1.4,
+            0.34
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ],
+      "kopabilir_parcalar": [
+        "Tampon_On",
+        "Tampon_Arka",
+        "Aynalar"
+      ]
+    },
+    "pasli": {
+      "ad": "Paslı",
+      "tip": "Kamyonet",
+      "kutle_kg": 1700,
+      "boya_malzemesi": "Boya_pasli",
+      "yaris_no": "66",
+      "plaka": "06 PAS 66",
+      "uzunluk_m": 4.97,
+      "genislik_m": 1.97,
+      "yukseklik_m": 1.62,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          -0.015,
+          0.99
+        ],
+        "boyut": [
+          1.97,
+          4.87,
+          1.26
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.38,
+        "genislik": 0.28,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.84,
+            -1.58,
+            0.38
+          ],
+          "Teker_OnSag": [
+            -0.84,
+            -1.58,
+            0.38
+          ],
+          "Teker_ArkaSol": [
+            0.84,
+            1.6,
+            0.38
+          ],
+          "Teker_ArkaSag": [
+            -0.84,
+            1.6,
+            0.38
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ],
+      "kopabilir_parcalar": [
+        "Tampon_On",
+        "Tampon_Arka",
+        "Aynalar"
+      ]
+    },
+    "bickin": {
+      "ad": "Bıçkın",
+      "tip": "Spor",
+      "kutle_kg": 1150,
+      "boya_malzemesi": "Boya_bickin",
+      "yaris_no": "7",
+      "plaka": "35 BCK 07",
+      "uzunluk_m": 4.24,
+      "genislik_m": 2.05,
+      "yukseklik_m": 1.2,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          -0.01,
+          0.715
+        ],
+        "boyut": [
+          2.051,
+          4.14,
+          0.97
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.33,
+        "genislik": 0.3,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.86,
+            -1.32,
+            0.33
+          ],
+          "Teker_OnSag": [
+            -0.86,
+            -1.32,
+            0.33
+          ],
+          "Teker_ArkaSol": [
+            0.86,
+            1.34,
+            0.33
+          ],
+          "Teker_ArkaSag": [
+            -0.86,
+            1.34,
+            0.33
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ],
+      "kopabilir_parcalar": [
+        "Tampon_On",
+        "Tampon_Arka",
+        "Aynalar"
+      ]
+    },
+    "kocabas": {
+      "ad": "Kocabaş",
+      "tip": "Arazi",
+      "kutle_kg": 2100,
+      "boya_malzemesi": "Boya_kocabas",
+      "yaris_no": "4",
+      "plaka": "58 KCB 04",
+      "uzunluk_m": 4.57,
+      "genislik_m": 1.96,
+      "yukseklik_m": 1.86,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          -0.015,
+          1.155
+        ],
+        "boyut": [
+          1.96,
+          4.47,
+          1.41
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.43,
+        "genislik": 0.34,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.9,
+            -1.42,
+            0.43
+          ],
+          "Teker_OnSag": [
+            -0.9,
+            -1.42,
+            0.43
+          ],
+          "Teker_ArkaSol": [
+            0.9,
+            1.45,
+            0.43
+          ],
+          "Teker_ArkaSag": [
+            -0.9,
+            1.45,
+            0.43
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ],
+      "kopabilir_parcalar": [
+        "Tampon_On",
+        "Tampon_Arka",
+        "Aynalar"
+      ]
+    }
+  }
+}

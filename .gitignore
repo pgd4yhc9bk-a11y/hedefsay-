@@ -1,1 +1,4 @@
 *.blend1
+godot/.godot/
+build/
+*.keystore
