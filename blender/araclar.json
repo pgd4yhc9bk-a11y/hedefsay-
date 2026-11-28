@@ -1,0 +1,235 @@
+{
+  "birim": "metre",
+  "blender_eksenleri": "Z yukarı, araç önü -Y, sol +X",
+  "gltf_eksenleri": "Y yukarı, araç önü +Z, sol +X (Blender (x,y,z) -> glTF (x,z,-y))",
+  "araclar": {
+    "tosun": {
+      "ad": "Tosun",
+      "tip": "Sedan",
+      "kutle_kg": 1300,
+      "boya_malzemesi": "Boya_tosun",
+      "uzunluk_m": 4.44,
+      "genislik_m": 1.9,
+      "yukseklik_m": 1.48,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          0.0,
+          0.89
+        ],
+        "boyut": [
+          1.9,
+          4.3,
+          1.18
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.36,
+        "genislik": 0.27,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.83,
+            -1.35,
+            0.36
+          ],
+          "Teker_OnSag": [
+            -0.83,
+            -1.35,
+            0.36
+          ],
+          "Teker_ArkaSol": [
+            0.83,
+            1.35,
+            0.36
+          ],
+          "Teker_ArkaSag": [
+            -0.83,
+            1.35,
+            0.36
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ]
+    },
+    "pasli": {
+      "ad": "Paslı",
+      "tip": "Kamyonet",
+      "kutle_kg": 1700,
+      "boya_malzemesi": "Boya_pasli",
+      "uzunluk_m": 4.94,
+      "genislik_m": 1.92,
+      "yukseklik_m": 1.66,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          0.0,
+          1.01
+        ],
+        "boyut": [
+          1.92,
+          4.8,
+          1.3
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.4,
+        "genislik": 0.3,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.86,
+            -1.55,
+            0.4
+          ],
+          "Teker_OnSag": [
+            -0.86,
+            -1.55,
+            0.4
+          ],
+          "Teker_ArkaSol": [
+            0.86,
+            1.55,
+            0.4
+          ],
+          "Teker_ArkaSag": [
+            -0.86,
+            1.55,
+            0.4
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ]
+    },
+    "bickin": {
+      "ad": "Bıçkın",
+      "tip": "Spor",
+      "kutle_kg": 1150,
+      "boya_malzemesi": "Boya_bickin",
+      "uzunluk_m": 4.24,
+      "genislik_m": 1.94,
+      "yukseklik_m": 1.18,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          0.0,
+          0.715
+        ],
+        "boyut": [
+          1.94,
+          4.1,
+          0.93
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.34,
+        "genislik": 0.3,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.85,
+            -1.3,
+            0.34
+          ],
+          "Teker_OnSag": [
+            -0.85,
+            -1.3,
+            0.34
+          ],
+          "Teker_ArkaSol": [
+            0.85,
+            1.32,
+            0.34
+          ],
+          "Teker_ArkaSag": [
+            -0.85,
+            1.32,
+            0.34
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ]
+    },
+    "kocabas": {
+      "ad": "Kocabaş",
+      "tip": "Arazi",
+      "kutle_kg": 2100,
+      "boya_malzemesi": "Boya_kocabas",
+      "uzunluk_m": 4.54,
+      "genislik_m": 1.96,
+      "yukseklik_m": 1.88,
+      "carpisma_kutusu": {
+        "merkez_blender": [
+          0,
+          0.0,
+          1.15
+        ],
+        "boyut": [
+          1.96,
+          4.4,
+          1.46
+        ]
+      },
+      "tekerlek": {
+        "yaricap": 0.45,
+        "genislik": 0.34,
+        "konumlar_blender": {
+          "Teker_OnSol": [
+            0.88,
+            -1.4,
+            0.45
+          ],
+          "Teker_OnSag": [
+            -0.88,
+            -1.4,
+            0.45
+          ],
+          "Teker_ArkaSol": [
+            0.88,
+            1.45,
+            0.45
+          ],
+          "Teker_ArkaSag": [
+            -0.88,
+            1.45,
+            0.45
+          ]
+        }
+      },
+      "hasar_anahtarlari": [
+        "Hasar_On",
+        "Hasar_Arka",
+        "Hasar_Sol",
+        "Hasar_Sag"
+      ],
+      "hasar_alan_nesneler": [
+        "Govde",
+        "Kabin"
+      ]
+    }
+  }
+}

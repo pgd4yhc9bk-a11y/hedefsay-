@@ -34,3 +34,7 @@ Ayrı bir oyun fikri: yukarıdan bakışlı araba savaşı (demolition derby). A
 - Klavye: W/S veya ↑/↓ gaz-fren-geri, A/D veya ←/→ direksiyon, Boşluk nitro. Telefonda sol tarafta sanal joystick, sağda NİTRO ve GERİ düğmeleri.
 - Hasar çarpışma yerine göre değişir: ön tampon ×0,35, arka ×1,1, yan ×1,35. Duvara itilen aracın ölümü iten araca yazılır.
 - 3/5/7 bot rakip, üç zorluk. Botlar birbirine de saldırır, kendilerine vuranı hedef alır, canı azalınca onarım kutusuna gider.
+
+## 3B modeller (`blender/`)
+
+Hurda Arena'nın 3B sürümü için Blender'da üretilmiş araçlar, arena ve toplanabilirler (`.blend` + `.glb`). Ayrıntılar: [blender/README.md](blender/README.md).
