@@ -1429,7 +1429,7 @@ def do_renders(scene, c_cars, car_colls, c_props, c_arena, c_dmg):
         for kk, cc in car_colls.items():
             cc.hide_render = kk != k
         x = -8.1 + i * 5.4
-        aim(cam, (x - 1.2, -25.5 - 6.4, 1.75), (x + .15, -25.5, .72), 55, dof=5.6)
+        aim(cam, (x - 2.4, -25.5 - 8.4, 2.3), (x + .1, -25.5, .75), 48, dof=8)
         shot('arac_%s.png' % k)
     for cc in car_colls.values():
         cc.hide_render = False
