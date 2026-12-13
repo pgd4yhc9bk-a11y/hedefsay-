@@ -210,17 +210,22 @@ def hareket_ifadesi(hareket, N, guc=0.12):
     return "1", "0", "0"
 
 
-def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre=""):
+def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre="", etiket_stilleri=None):
     cikti = calisma / f"sahne_{sira:03d}.mp4"
     N = max(1, round(sure * fps))
     yerlesim = sh.get("yerlesim", "doldur")
     son = ",".join(([ek_filtre] if ek_filtre else []) + [f"fps={fps}", "format=yuv420p"])
     ek_girdi, cikis = [], "[v]"
     if sh.get("yazi"):
-        png = etiket_png(sh["yazi"], W, calisma / f"etiket_{sira:03d}.png", sh.get("yazi_stili", "klasik"))
-        y = {"ust": str(round(H * 0.13)), "orta": "(H-h)/2"}.get(sh.get("yazi_konum", "alt"), str(round(H * 0.60)))
+        stil = sh.get("yazi_stili", "klasik")
+        stil = (etiket_stilleri or {}).get(stil, stil)
+        png = etiket_png(sh["yazi"], W, calisma / f"etiket_{sira:03d}.png", stil)
+        konum = sh.get("yazi_konum", "alt")
+        y = str(round(H * konum)) if isinstance(konum, (int, float)) else \
+            {"ust": str(round(H * 0.13)), "orta": "(H-h)/2"}.get(konum, str(round(H * 0.60)))
         ek_girdi = ["-loop", 1, "-i", png]
-        cikis = "[b];[1:v]format=rgba,fade=t=in:st=0.08:d=0.3:alpha=1[t];" \
+        belir = "fade=t=in:st=0.08:d=0.3:alpha=1," if sh.get("yazi_belirme", True) else ""
+        cikis = f"[b];[1:v]format=rgba,{belir}null[t];" \
                 f"[b][t]overlay=(W-w)/2:{y}:shortest=1,format=yuv420p[v]"
     video, gorsel = video_bul(p, sh), gorsel_bul(p, sh)
     if video:
@@ -263,13 +268,66 @@ def _sar(metin, genislik):
     return satirlar
 
 
+# ---------------------------------------------------------------- marka ve ritim
+
+def marka_uygula(p: Path, s: dict) -> dict:
+    """senaryo["marka"] → marka.json: renkler, etiket stilleri, renk tonu, efekt sesleri, kapanış kartı."""
+    if not s.get("marka"):
+        return s
+    yol = (p / s["marka"]).resolve()
+    if not yol.exists():
+        hata(f"marka dosyası yok: {yol}")
+    m = json.loads(yol.read_text(encoding="utf-8"))
+    kok = yol.parent
+    for anahtar in ("vurgu_rengi", "kontur_rengi", "ek_filtre", "etiket_stilleri"):
+        if anahtar in m and anahtar not in s:
+            s[anahtar] = m[anahtar]
+    for anahtar in ("gecis_sesi", "yazi_sesi"):
+        if m.get(anahtar) and anahtar not in s:
+            s[anahtar] = dict(m[anahtar], dosya=str(kok / m[anahtar]["dosya"]))
+    k = m.get("kapanis")
+    if k and s.get("kapanis", True) is not False:
+        sahne = {"id": "kapanis", "gorsel": str(kok / k["gorsel"]), "yerlesim": "sigdir", "hareket": "yaklas",
+                 "hareket_gucu": k.get("hareket_gucu", 0.06), "sure": k.get("sure", 2.6), "gecis": k.get("gecis", "fade")}
+        if k.get("ses"):
+            sahne["efekt"] = [{"dosya": str(kok / k["ses"]), "baslangic": 0.1, "seviye": k.get("ses_seviyesi", 0.9)}]
+        if k.get("yazi"):
+            sahne.update(yazi=k["yazi"], yazi_konum=k.get("yazi_konum", "alt"), yazi_stili=k.get("yazi_stili", "vurgu"))
+        sahne.update(s.get("kapanis_ayar") or {})
+        s["sahneler"] = list(s["sahneler"]) + [sahne]
+    return s
+
+
+def vuruslar(muzik: Path, bpm: float, toplam: float):
+    """Müziğin vuruş zamanları: bpm biliniyor, faz enerji tepelerinden bulunur."""
+    import numpy as np
+    sr = 11025
+    ham = subprocess.run(["ffmpeg", "-v", "error", "-i", str(muzik), "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    x = np.frombuffer(ham, dtype=np.int16).astype(np.float32)
+    pencere = 256
+    n = len(x) // pencere
+    enerji = np.sqrt((x[: n * pencere].reshape(n, pencere) ** 2).mean(axis=1))
+    baslangic = np.maximum(0, np.diff(enerji, prepend=enerji[0]))
+    adim = pencere / sr
+    aralik = 60.0 / bpm
+    en_iyi, faz = -1, 0.0
+    for f in np.arange(0, aralik, 0.01):
+        idx = ((np.arange(f, n * adim, aralik)) / adim).astype(int)
+        idx = idx[idx < n]
+        skor = baslangic[idx].sum()
+        if skor > en_iyi:
+            en_iyi, faz = skor, f
+    return [faz + k * aralik for k in range(int((toplam + 5) / aralik) + 1)]
+
+
 # ---------------------------------------------------------------- kurgu
 
 def kurgu(a):
     if not shutil.which("ffmpeg"):
         hata("ffmpeg kurulu değil.")
     p = Path(a.klasor).resolve()
-    s = senaryo_oku(p)
+    s = marka_uygula(p, senaryo_oku(p))
     W, H = FORMATLAR.get(s.get("format", "16:9"), FORMATLAR["16:9"])
     fps = int(s.get("fps", 30))
     if a.taslak:
@@ -290,13 +348,20 @@ def kurgu(a):
         shutil.rmtree(calisma)
     calisma.mkdir()
 
-    # Zamanlama: sahne i, bas[i]'de başlar; sonraki sahne T saniye üst üste biner.
+    # Zamanlama: sahne i, bas[i]'de başlar; önceki sahneyle Tg[i] saniye üst üste biner
+    # ("gecis": "kes" → sert kesme, örtüşme yok; hız rampası için ardışık sahnelerde kullanılır).
+    Tg = [0.0] + [0.0 if sh.get("gecis") == "kes" else T for sh in sahneler[1:]]
+    muzik_yolu = muzik_bul(p, s)
+    bpm = (s.get("muzik") or {}).get("bpm")
+    vurus = vuruslar(muzik_yolu, float(bpm), 600) if (bpm and muzik_yolu and s.get("ritim", True)) else []
     plan, t = [], 0.0
     for i, sh in enumerate(sahneler):
         ses = ses_bul(p, sh)
         ssure = ses_suresi(ses) if ses else 0.0
-        on = 0.35 if i == 0 else T + 0.1
-        gerekli = on + ssure + 0.35 + (T if i < len(sahneler) - 1 else 0.6)
+        son_sahne = i == len(sahneler) - 1
+        T_cikis = 0.0 if son_sahne else Tg[i + 1]
+        on = 0.35 if i == 0 else Tg[i] + 0.1
+        gerekli = on + ssure + 0.35 + (T_cikis if not son_sahne else 0.6)
         varsayilan = 3.5
         vid = video_bul(p, sh)
         if vid and not sh.get("sure"):
@@ -306,15 +371,27 @@ def kurgu(a):
             sure = max(float(sh.get("sure") or 0), gerekli, 1.5)
         else:
             sure = float(sh.get("sure") or varsayilan)
-        plan.append({"sh": sh, "bas": t, "sure": sure, "ses": ses, "ses_bas": t + on, "ses_sure": ssure})
-        t += sure - T
+        # Ritim: kesme anını bir sonraki müzik vuruşuna kadar uzat (görüntü yetiyorsa).
+        if vurus and not son_sahne and sh.get("ritim", True) and sahneler[i + 1].get("gecis") != "kes":
+            kesme = t + sure - T_cikis / 2
+            sonraki = next((v for v in vurus if v >= kesme - 0.02), None)
+            en_fazla = 99.0
+            if vid:
+                kaynak_son = float(sh.get("video_bitis") or ses_suresi(vid))
+                en_fazla = (kaynak_son - float(sh.get("video_baslangic", 0))) / float(sh.get("hiz", 1)) - 0.02
+            if sonraki is not None and sonraki - kesme <= 0.7 * (60.0 / float(bpm)):
+                sure = min(sure + max(0.0, sonraki - kesme), max(sure, en_fazla))
+        plan.append({"sh": sh, "bas": t, "sure": sure, "ses": ses, "ses_bas": t + on, "ses_sure": ssure,
+                     "T_giris": Tg[i]})
+        t += sure - T_cikis
     toplam = plan[-1]["bas"] + plan[-1]["sure"]
 
     print(f"{len(plan)} sahne, toplam {toplam:.1f} sn, {W}x{H} @ {fps}fps")
     klipler = []
     for i, pl in enumerate(plan):
         print(f"  sahne {pl['sh']['id']} ({pl['sure']:.1f} sn)…", flush=True)
-        klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama, s.get("ek_filtre", "")))
+        klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama, s.get("ek_filtre", ""),
+                                   s.get("etiket_stilleri")))
 
     # Altyazı
     srt, ass_gruplari, sayilar, ek_efektler = [], [], [], []
@@ -333,6 +410,16 @@ def kurgu(a):
             sayilar.append((t0, t0 + float(e.get("sure", 0.9)), x, y, e["metin"], e.get("renk"), e.get("boyut")))
             if e.get("efekt"):
                 ek_efektler.append((p / e["efekt"], t0, float(e.get("efekt_seviye", 0.8))))
+    for i, pl in enumerate(plan):
+        if i and pl["T_giris"] > 0 and s.get("gecis_sesi"):
+            g = s["gecis_sesi"]
+            ek_efektler.append((Path(g["dosya"]), max(0.0, pl["bas"] + pl["T_giris"] / 2 - float(g.get("on", 0.18))),
+                                float(g.get("seviye", 0.5))))
+        if pl["sh"].get("yazi") and s.get("yazi_sesi"):
+            y = s["yazi_sesi"]
+            ek_efektler.append((Path(y["dosya"]), pl["bas"] + 0.08, float(y.get("seviye", 0.4))))
+    if any(pl["sh"]["id"] == "kapanis" for pl in plan):
+        s["_muzik_bitis"] = next(pl["bas"] for pl in plan if pl["sh"]["id"] == "kapanis") + 0.6
     if s.get("altyazi", True):
         for pl in plan:
             sh = pl["sh"]
@@ -364,19 +451,22 @@ def kurgu(a):
     girdiler, filtre = [], []
     for k in klipler:
         girdiler += ["-i", k]
-    onceki = "[0:v]"
+    onceki = "[a0]"
+    filtre.append(f"[0:v]settb=1/{fps * 1000}[a0]")
     for i in range(1, len(klipler)):
         tur = plan[i]["sh"].get("gecis") or varsayilan_gecis
         etiket = f"[x{i}]"
-        if T > 0:
-            filtre.append(f"{onceki}[{i}:v]xfade=transition={tur}:duration={T}:offset={plan[i]['bas']:.3f}{etiket}")
+        if plan[i]["T_giris"] > 0:
+            filtre.append(f"[{i}:v]settb=1/{fps * 1000}[g{i}]")
+            filtre.append(f"{onceki}[g{i}]xfade=transition={tur}:duration={plan[i]['T_giris']}:"
+                          f"offset={plan[i]['bas']:.3f}{etiket}")
         else:
-            filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0{etiket}")
+            filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0,settb=1/{fps * 1000}{etiket}")
         onceki = etiket
     if ass_gruplari or sayilar:
         ass_yolu = ass_olustur(ass_gruplari, W, H, calisma / "altyazi.ass",
                                vurgu=s.get("vurgu_rengi", "#FFD84D"), alttan=s.get("altyazi_yukseklik"),
-                               sayilar=sayilar)
+                               sayilar=sayilar, kontur=s.get("kontur_rengi", "#141414"))
 
         def kac(x):
             return str(x).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
@@ -460,9 +550,10 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
     if muzik:
         m = s["muzik"]
         girdiler += ["-stream_loop", -1, "-i", muzik]
-        bitis = max(0.0, toplam - 2.5)
+        muzik_son = min(toplam, float(s.get("_muzik_bitis", toplam)))
+        bitis = max(0.0, muzik_son - 2.0)
         filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{toplam:.3f},"
-                      f"volume={m.get('seviye', 0.25)},afade=t=in:d=1,afade=t=out:st={bitis:.3f}:d=2.5[m0]")
+                      f"volume={m.get('seviye', 0.25)},afade=t=in:d=1,afade=t=out:st={bitis:.3f}:d=2.0[m0]")
         if sesler and m.get("kis", True):
             filtre.append("[m0][yan]sidechaincompress=threshold=0.02:ratio=6:attack=30:release=500[muzik]")
         else:
@@ -485,7 +576,8 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
 def kapak(a):
     """Instagram kapağı: videodan bir kare + Classic etiket. Profil ızgarası 3:4 kırptığı için yazı ortada."""
     p = Path(a.klasor).resolve()
-    s = senaryo_oku(p)
+    s = marka_uygula(p, senaryo_oku(p))
+    stiller = s.get("etiket_stilleri") or {}
     k = s.get("kapak") or hata("senaryoda 'kapak' alanı yok: {video, zaman, yazi}")
     W, H = FORMATLAR.get(s.get("format", "9:16"), FORMATLAR["9:16"])
     (p / "cikti").mkdir(exist_ok=True)
@@ -495,10 +587,11 @@ def kapak(a):
        f"{yerlesim_zinciri(W, H, 'doldur')}" + (f",{ek}" if ek else ""), kare)
     from PIL import Image
     taban = Image.open(kare).convert("RGBA")
-    etiket = Image.open(etiket_png(k["yazi"], W, p / "cikti" / "_etiket.png", k.get("stil", "klasik")))
+    etiket = Image.open(etiket_png(k["yazi"], W, p / "cikti" / "_etiket.png", stiller.get(k.get("stil", "klasik"), k.get("stil", "klasik"))))
     taban.alpha_composite(etiket, ((W - etiket.width) // 2, round(H * float(k.get("y", 0.30)))))
     if k.get("alt_yazi"):
-        alt = Image.open(etiket_png(k["alt_yazi"], W, p / "cikti" / "_alt.png", "koyu"))
+        alt_stil = k.get("alt_stil", "koyu")
+        alt = Image.open(etiket_png(k["alt_yazi"], W, p / "cikti" / "_alt.png", stiller.get(alt_stil, alt_stil)))
         taban.alpha_composite(alt, ((W - alt.width) // 2, round(H * float(k.get("alt_y", 0.72)))))
     hedef = p / "cikti" / "kapak.jpg"
     taban.convert("RGB").save(hedef, quality=93)

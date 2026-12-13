@@ -91,3 +91,12 @@ Depo herkese açık olabilir. Aile/çocuk görüntüsü, isim ya da müşteri ve
   Her ücretli üretimden önce ne üretileceğini söyle (kuru çalıştırma), toplu yeniden üretimden kaçın.
 - Gemini'ye API ile bağlanmıyoruz: kullanıcı görselleri Gemini uygulamasında üretip getirir.
 - ffmpeg kurgusu ücretsizdir; istediğin kadar yeniden kurgula.
+
+
+## Marka paketi ve profesyonel kurgu
+
+- `"marka": "../../marka/marka.json"`: marka renklerini (vurgu_rengi, kontur_rengi), renk düzenini (ek_filtre), etiket stillerini (`klasik`, `vurgu`, `mint`…), geçiş "whoosh"u, yazı "pop"u ve **kapanış kartını** (logo + jingle + `yazi`) otomatik ekler. Senaryodaki değerler marka paketinden önce gelir. Kapanış istenmiyorsa `"kapanis": false`.
+- `video-ajani/marka/` klasörü gitignore'da (aile illüstrasyonu, herkese açık depo). marka.json alanları: renkler, vurgu_rengi, kontur_rengi, ek_filtre, etiket_stilleri {ad: {zemin, yazi}}, gecis_sesi/yazi_sesi {dosya, seviye[, on]}, kapanis {gorsel, sure, ses, ses_seviyesi, gecis, yazi, yazi_konum, yazi_stili}.
+- **Ritim:** `muzik.bpm` verilirse sahne kesmeleri müziğin vuruşlarına kaydırılır (en fazla 0.7 vuruş; görüntü yetiyorsa). Sahnede `"ritim": false` kapatır, `video_bitis` görüntü sınırını belirler.
+- **Sert kesme:** `"gecis": "kes"` o sahneye geçişsiz keser; hız rampası için: gerçek hızda kısa bir sahne (0.3–0.5 sn) + aynı yerden `"gecis":"kes"` ile `hiz: 0.4` ağır çekim.
+- `yazi_konum` sayı da olabilir (ekran yüksekliğinin oranı, ör. 0.71). `"yazi_belirme": false` etiketi ilk kareden görünür yapar (kancada önerilir).

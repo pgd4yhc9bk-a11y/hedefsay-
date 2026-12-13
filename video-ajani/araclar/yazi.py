@@ -38,7 +38,10 @@ def _satirlara_bol(metin, font, en_genis):
 
 def etiket_png(metin: str, W: int, hedef: Path, stil: str = "klasik") -> Path:
     """Her satır için yuvarlak köşeli kutu çizilmiş, saydam arka planlı PNG üretir."""
-    renk = ETIKET_STILLERI.get(stil, ETIKET_STILLERI["klasik"])
+    if isinstance(stil, dict):  # marka stili: {"zemin": "#hex", "yazi": "#hex"}
+        renk = {k: tuple(int(v.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) + (250,) for k, v in stil.items()}
+    else:
+        renk = ETIKET_STILLERI.get(stil, ETIKET_STILLERI["klasik"])
     boyut = round(W * 0.058)
     font = ImageFont.truetype(str(ETIKET_FONTU), boyut)
     satirlar = _satirlara_bol(metin, font, W * 0.80)
@@ -106,12 +109,13 @@ def kelime_gruplari(kelimeler, en_cok_kelime=3, en_cok_harf=18):
     return gruplar
 
 
-def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None, sayilar=None) -> Path:
+def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None, sayilar=None,
+                kontur="#141414") -> Path:
     """gruplar_zamanli: [[(kelime, mutlak_bas, mutlak_son), ...], ...]
     sayilar: [(bas, son, x_oran, y_oran, metin)] – ekranda "pop" ile beliren büyük sayı/kısa yazılar."""
     dikey = H > W
     boyut = round(W * (0.11 if dikey else 0.062))  # Poppins satır payı büyük: görünen harf ≈ boyut/1.4
-    kontur = max(3, round(boyut * 0.07))
+    kalinlik = max(3, round(boyut * 0.07))
     golge = max(1, round(boyut * 0.03))
     if alttan is None:
         alttan = round(H * (0.27 if dikey else 0.08))
@@ -123,8 +127,8 @@ def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
         "MarginR, MarginV, Encoding",
-        f"Style: Kelime,{ALTYAZI_FONTU},{boyut},&H00FFFFFF,&H00FFFFFF,&H00141414,&H78000000,0,0,0,0,100,100,0,0,1,"
-        f"{kontur},{golge},2,{round(W * 0.07)},{round(W * 0.07)},{alttan},1",
+        f"Style: Kelime,{ALTYAZI_FONTU},{boyut},&H00FFFFFF,&H00FFFFFF,{_ass_renk(kontur)},&H78000000,0,0,0,0,100,100,0,0,1,"
+        f"{kalinlik},{golge},2,{round(W * 0.07)},{round(W * 0.07)},{alttan},1",
         f"Style: Sayi,{ALTYAZI_FONTU},{round(W * 0.30)},{vurgu_ass},&H00FFFFFF,&H00141414,&H64000000,0,0,0,0,100,100,0,0,1,"
         f"{round(W * 0.016)},{round(W * 0.006)},5,0,0,0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
