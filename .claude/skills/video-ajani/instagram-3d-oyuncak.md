@@ -95,6 +95,19 @@ Türkçe kanca kalıpları (oyuncağa göre uyarla):
   Her platforma ajanın ürettiği temiz dosyayı yükle.
 - **Altyazı:** Seslendirme varsa açık kalsın. Konuşmasız videoda `altyazi: false`, onun yerine `yazi` kullan.
 
+## 4b. Yazı tipografisi (montaj motoru bunu varsayılan uygular)
+
+- **Altyazı:** Kelime kelime, 2–3 kelimelik gruplar; Poppins ExtraBold, beyaz + koyu kontur, o an söylenen
+  kelime tek vurgu rengiyle (`vurgu_rengi`, varsayılan sarı `#FFD84D`), grup açılırken küçük "pop".
+  Reels'te en yaygın ve izlenme süresini artırdığı söylenen stil. 1080 genişlikte yaklaşık 60–75 px harf boyu.
+- **Kanca / marka etiketi (`yazi`):** Instagram'ın "Classic" stili: her satırda yuvarlak köşeli beyaz kutu,
+  koyu Poppins Bold yazı, hafif gölge, yumuşak beliriş. `yazi_stili`: `klasik` (beyaz), `koyu`, `sari`.
+- Emoji yakılmış yazıda çıkmaz (font desteklemiyor); emojiyi Instagram açıklamasında kullan.
+- Kanca yazısı olan sahnede aynı cümleyi altyazıda tekrarlama (`altyazi: false`).
+- El yazısı/script fontlarından kaçın; okunurluk düşüyor.
+- Kaynaklar: opus.pro/blog/instagram-reels-caption-subtitle-best-practices, blitzcutai.com/blog/best-caption-fonts-reels-2026,
+  memefont.org/blog/best-viral-text-fonts-tiktok-instagram-reels-2026, kapwing.com/resources/about-the-new-instagram-fonts
+
 ## 5. Harekete geçirme (CTA) ve paylaşım
 
 - Instagram'ın en çok tartıldığı sinyaller izlenme süresi ve **paylaşım (DM'den gönderme)**. Bu sinyaller resmi değil, çoğu blog bu sırayı veriyor.

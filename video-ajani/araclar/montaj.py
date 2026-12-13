@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from ortak import hata, senaryo_oku, ses_suresi  # noqa: E402
+from yazi import FONT_KLASORU, ass_olustur, etiket_png, kelime_gruplari  # noqa: E402
 
 FORMATLAR = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 HAREKETLER = ["yaklas", "uzaklas", "sola", "saga"]
@@ -209,38 +210,31 @@ def hareket_ifadesi(hareket, N, guc=0.12):
     return "1", "0", "0"
 
 
-def yazi_filtresi(calisma: Path, ad: str, metin: str, W, H, konum="alt"):
-    boyut = max(24, int(min(W, H) * 0.075))
-    genislik = max(8, int(W * 0.86 / (boyut * 0.62)))
-    dosya = calisma / f"{ad}.txt"
-    dosya.write_text("\n".join(_sar(metin, genislik)), encoding="utf-8")
-    y = {"ust": "h*0.12", "orta": "(h-text_h)/2"}.get(konum, "h*0.66")
-    return (f"drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=white:text_align=C:"
-            f"line_spacing={boyut // 5}:box=1:boxcolor=black@0.45:boxborderw={boyut // 3}:"
-            f"x=(w-text_w)/2:y={y}")
-
-
 def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre=""):
     cikti = calisma / f"sahne_{sira:03d}.mp4"
     N = max(1, round(sure * fps))
     yerlesim = sh.get("yerlesim", "doldur")
-    ekler = []
+    son = ",".join(([ek_filtre] if ek_filtre else []) + [f"fps={fps}", "format=yuv420p"])
+    ek_girdi, cikis = [], "[v]"
     if sh.get("yazi"):
-        ekler.append(yazi_filtresi(calisma, f"yazi_{sira:03d}", sh["yazi"], W, H, sh.get("yazi_konum", "alt")))
-    son = ",".join(([ek_filtre] if ek_filtre else []) + ekler + [f"fps={fps}", "format=yuv420p"])
+        png = etiket_png(sh["yazi"], W, calisma / f"etiket_{sira:03d}.png", sh.get("yazi_stili", "klasik"))
+        y = {"ust": str(round(H * 0.13)), "orta": "(H-h)/2"}.get(sh.get("yazi_konum", "alt"), str(round(H * 0.60)))
+        ek_girdi = ["-loop", 1, "-i", png]
+        cikis = "[b];[1:v]format=rgba,fade=t=in:st=0.08:d=0.3:alpha=1[t];" \
+                f"[b][t]overlay=(W-w)/2:{y}:shortest=1,format=yuv420p[v]"
     video, gorsel = video_bul(p, sh), gorsel_bul(p, sh)
     if video:
         bas = float(sh.get("video_baslangic", 0))
         hiz = float(sh.get("hiz", 1))
-        ff("-ss", bas, "-stream_loop", -1, "-i", video, "-t", f"{sure:.3f}",
-           "-filter_complex", f"[0:v]setpts=PTS/{hiz},{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}[v]",
+        ff("-ss", bas, "-stream_loop", -1, "-i", video, *ek_girdi, "-t", f"{sure:.3f}",
+           "-filter_complex", f"[0:v]setpts=PTS/{hiz},{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}{cikis}",
            "-map", "[v]", "-an", *kodlama, cikti)
     elif gorsel:
         hareket = sh.get("hareket") or HAREKETLER[sira % len(HAREKETLER)]
         z, x, y = hareket_ifadesi(hareket, N, float(sh.get("hareket_gucu", 0.12)))
-        ff("-i", gorsel, "-filter_complex",
+        ff("-i", gorsel, *ek_girdi, "-filter_complex",
            f"[0:v]{yerlesim_zinciri(W * 2, H * 2, yerlesim)},setsar=1,"
-           f"zoompan=z='{z}':x='{x}':y='{y}':d={N}:s={W}x{H}:fps={fps},setsar=1,{son}[v]",
+           f"zoompan=z='{z}':x='{x}':y='{y}':d={N}:s={W}x{H}:fps={fps},setsar=1,{son}{cikis}",
            "-map", "[v]", "-frames:v", N, *kodlama, cikti)
     else:
         kart = f"[{sh['id']}] GÖRSEL BEKLENİYOR\n\n" + (sh.get("gorsel_istemi") or "")[:160]
@@ -248,9 +242,9 @@ def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre=
         dosya = calisma / f"kart_{sira:03d}.txt"
         dosya.write_text(satirli, encoding="utf-8")
         boyut = max(18, int(min(W, H) * 0.035))
-        ff("-f", "lavfi", "-i", f"color=c=0x1f2a38:s={W}x{H}:d={sure:.3f}:r={fps}", "-filter_complex",
+        ff("-f", "lavfi", "-i", f"color=c=0x1f2a38:s={W}x{H}:d={sure:.3f}:r={fps}", *ek_girdi, "-filter_complex",
            f"[0:v]drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=0xd8e1ea:"
-           f"line_spacing={boyut // 2}:x=(w-text_w)/2:y=(h-text_h)/2,{son}[v]",
+           f"line_spacing={boyut // 2}:x=(w-text_w)/2:y=(h-text_h)/2,{son}{cikis}",
            "-map", "[v]", "-frames:v", N, *kodlama, cikti)
     return cikti
 
@@ -323,7 +317,7 @@ def kurgu(a):
         klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama, s.get("ek_filtre", "")))
 
     # Altyazı
-    srt = []
+    srt, ass_gruplari = [], []
     if s.get("altyazi", True):
         for pl in plan:
             sh = pl["sh"]
@@ -336,6 +330,9 @@ def kurgu(a):
                 kel = kelimeler_tahmini(sh["metin"], pl["ses_sure"] or max(1.0, pl["sure"] - T - 0.5))
             for metin, b0, b1 in grupla(kel):
                 srt.append((pl["ses_bas"] + b0, pl["ses_bas"] + b1 + 0.15, metin))
+            for grup in kelime_gruplari(kel):
+                ass_gruplari.append([(k, pl["ses_bas"] + b0, pl["ses_bas"] + b1) for k, b0, b1 in grup])
+    ass_gruplari.sort(key=lambda g: g[0][1])
     srt.sort()
     for i in range(len(srt) - 1):  # üst üste binmeyi önle
         if srt[i][1] > srt[i + 1][0]:
@@ -361,12 +358,13 @@ def kurgu(a):
         else:
             filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0{etiket}")
         onceki = etiket
-    if srt:
-        fboyut = 15 if W >= H else 11
-        stil = (f"FontName=DejaVu Sans,FontSize={fboyut},Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,"
-                f"BorderStyle=1,Outline=1.6,Shadow=0,MarginV={s.get('altyazi_yukseklik', 28 if W >= H else 95)}")
-        yol = str(srt_yolu).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
-        filtre.append(f"{onceki}subtitles='{yol}':force_style='{stil}'[vs]")
+    if ass_gruplari:
+        ass_yolu = ass_olustur(ass_gruplari, W, H, calisma / "altyazi.ass",
+                               vurgu=s.get("vurgu_rengi", "#FFD84D"), alttan=s.get("altyazi_yukseklik"))
+
+        def kac(x):
+            return str(x).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+        filtre.append(f"{onceki}subtitles='{kac(ass_yolu)}':fontsdir='{kac(FONT_KLASORU)}'[vs]")
         onceki = "[vs]"
     filtre.append(f"{onceki}format=yuv420p[vout]")
     ses_girdi = len(klipler)
