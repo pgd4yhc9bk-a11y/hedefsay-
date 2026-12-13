@@ -58,10 +58,22 @@ def ses_bul(p: Path, sh: dict):
     return yol if yol.exists() else None
 
 
+def efekt_listesi(sh: dict):
+    """Sahnenin efektleri: tek nesne ya da liste. (efekt, dosya_yolu_göreli) çiftleri döndürür."""
+    ef = sh.get("efekt")
+    if not ef:
+        return []
+    liste = ef if isinstance(ef, list) else [ef]
+    sonuc = []
+    for k, e in enumerate(liste):
+        varsayilan = f"efekt/{sh['id']}.mp3" if not isinstance(ef, list) else f"efekt/{sh['id']}_{k + 1}.mp3"
+        sonuc.append((e, e.get("dosya") or varsayilan))
+    return sonuc
+
+
 def efekt_bul(p: Path, sh: dict):
-    ef = sh.get("efekt") or {}
-    yol = p / (ef.get("dosya") or f"efekt/{sh['id']}.mp3")
-    return yol if ef and yol.exists() else None
+    """Hazır efektler: (efekt, mutlak_yol) listesi."""
+    return [(e, p / yol) for e, yol in efekt_listesi(sh) if (p / yol).exists()]
 
 
 def muzik_bul(p: Path, s: dict):
@@ -87,7 +99,8 @@ def durum(a):
             eksik_gorsel += 1
         sesd = ses_bul(p, sh)
         ses = f"ses ✓ {ses_suresi(sesd):.1f}sn" if sesd else ("ses ✗" if sh.get("metin") else "ses –")
-        ef = "efekt ✓" if efekt_bul(p, sh) else ("efekt ✗" if sh.get("efekt") else "")
+        toplam_ef, hazir_ef = len(efekt_listesi(sh)), len(efekt_bul(p, sh))
+        ef = f"efekt {hazir_ef}/{toplam_ef}" if toplam_ef else ""
         print(f"  {sh['id']:<6} {g:<10} {ses:<14} {ef}")
     if s.get("muzik"):
         print("  müzik", "✓" if muzik_bul(p, s) else "✗")
@@ -207,14 +220,14 @@ def yazi_filtresi(calisma: Path, ad: str, metin: str, W, H, konum="alt"):
             f"x=(w-text_w)/2:y={y}")
 
 
-def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama):
+def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre=""):
     cikti = calisma / f"sahne_{sira:03d}.mp4"
     N = max(1, round(sure * fps))
     yerlesim = sh.get("yerlesim", "doldur")
     ekler = []
     if sh.get("yazi"):
         ekler.append(yazi_filtresi(calisma, f"yazi_{sira:03d}", sh["yazi"], W, H, sh.get("yazi_konum", "alt")))
-    son = ",".join(ekler + [f"fps={fps}", "format=yuv420p"])
+    son = ",".join(([ek_filtre] if ek_filtre else []) + ekler + [f"fps={fps}", "format=yuv420p"])
     video, gorsel = video_bul(p, sh), gorsel_bul(p, sh)
     if video:
         bas = float(sh.get("video_baslangic", 0))
@@ -268,7 +281,7 @@ def kurgu(a):
     if a.taslak:
         W, H, fps = W // 2 // 2 * 2, H // 2 // 2 * 2, min(fps, 24)
     kodlama = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "28"] if a.taslak
-               else ["-c:v", "libx264", "-preset", "medium", "-crf", "18"])
+               else ["-c:v", "libx264", "-preset", "slow", "-crf", str(s.get("crf", 18)), "-profile:v", "high"])
     gecis = s.get("gecis") or {}
     T = float(gecis.get("sure", 0.5))
     varsayilan_gecis = gecis.get("tur", "fade")
@@ -295,9 +308,10 @@ def kurgu(a):
         if vid and not sh.get("sure"):
             kalan = ses_suresi(vid) - float(sh.get("video_baslangic", 0))
             varsayilan = max(1.0, min(15.0, kalan / float(sh.get("hiz", 1))))
-        sure = float(sh.get("sure") or varsayilan)
         if ses:
-            sure = max(sure, gerekli, 1.5)
+            sure = max(float(sh.get("sure") or 0), gerekli, 1.5)
+        else:
+            sure = float(sh.get("sure") or varsayilan)
         plan.append({"sh": sh, "bas": t, "sure": sure, "ses": ses, "ses_bas": t + on, "ses_sure": ssure})
         t += sure - T
     toplam = plan[-1]["bas"] + plan[-1]["sure"]
@@ -306,7 +320,7 @@ def kurgu(a):
     klipler = []
     for i, pl in enumerate(plan):
         print(f"  sahne {pl['sh']['id']} ({pl['sure']:.1f} sn)…", flush=True)
-        klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama))
+        klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama, s.get("ek_filtre", "")))
 
     # Altyazı
     srt = []
@@ -316,7 +330,7 @@ def kurgu(a):
             if not sh.get("metin") or sh.get("altyazi") is False:
                 continue
             hiz = pl["ses"].with_suffix(".json") if pl["ses"] else None
-            if hiz and hiz.exists():
+            if hiz and hiz.exists() and not sh.get("okunus"):
                 kel = kelimeler_hizalamadan(json.loads(hiz.read_text(encoding="utf-8")))
             else:
                 kel = kelimeler_tahmini(sh["metin"], pl["ses_sure"] or max(1.0, pl["sure"] - T - 0.5))
@@ -350,7 +364,7 @@ def kurgu(a):
     if srt:
         fboyut = 15 if W >= H else 11
         stil = (f"FontName=DejaVu Sans,FontSize={fboyut},Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,"
-                f"BorderStyle=1,Outline=1.6,Shadow=0,MarginV={28 if W >= H else 60}")
+                f"BorderStyle=1,Outline=1.6,Shadow=0,MarginV={s.get('altyazi_yukseklik', 28 if W >= H else 95)}")
         yol = str(srt_yolu).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
         filtre.append(f"{onceki}subtitles='{yol}':force_style='{stil}'[vs]")
         onceki = "[vs]"
@@ -408,9 +422,7 @@ def ses_karisimi(p, s, plan, toplam, hedef):
                           f"adelay={ms}|{ms}[e{n}]")
             efektler.append(f"[e{n}]")
             n += 1
-        ef_yol = efekt_bul(p, pl["sh"])
-        if ef_yol:
-            ef = pl["sh"]["efekt"]
+        for ef, ef_yol in efekt_bul(p, pl["sh"]):
             girdiler += ["-i", ef_yol]
             ms = int((pl["bas"] + float(ef.get("baslangic", 0))) * 1000)
             filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,volume={ef.get('seviye', 0.8)},"
@@ -445,7 +457,8 @@ def ses_karisimi(p, s, plan, toplam, hedef):
         ff("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{toplam:.3f}", "-c:a", "aac", hedef)
         return
     filtre.append(f"{''.join(katmanlar)}amix=inputs={len(katmanlar)}:normalize=0,"
-                  f"apad,atrim=0:{toplam:.3f},alimiter=limit=0.95[out]")
+                  f"apad,atrim=0:{toplam:.3f},loudnorm=I={s.get('ses_yuksekligi', -14)}:TP=-1.5:LRA=11,"
+                  f"aresample=44100[out]")
     ff(*girdiler, "-filter_complex", ";".join(filtre), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", hedef)
 
 

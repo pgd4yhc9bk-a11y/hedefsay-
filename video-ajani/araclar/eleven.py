@@ -81,14 +81,18 @@ def proje(a):
     for sh in s["sahneler"]:
         if sh.get("metin"):
             hedef = p / "ses" / f"{sh['id']}.mp3"
+            okunus = sh.get("okunus") or sh["metin"]
             if a.yeniden or not hedef.exists():
-                isler.append(("seslendirme", sh["id"], lambda sh=sh, h=hedef: seslendir_dosya(sh["metin"], h, ses_id, model, dil)))
-                karakter += len(sh["metin"])
+                isler.append(("seslendirme", sh["id"], lambda o=okunus, h=hedef: seslendir_dosya(o, h, ses_id, model, dil)))
+                karakter += len(okunus)
         ef = sh.get("efekt")
-        if ef and ef.get("istem") and not ef.get("dosya"):
-            hedef = p / "efekt" / f"{sh['id']}.mp3"
-            if a.yeniden or not hedef.exists():
-                isler.append(("efekt", sh["id"], lambda ef=ef, h=hedef: efekt_dosya(ef["istem"], ef.get("sure"), h)))
+        liste = ef if isinstance(ef, list) else ([ef] if ef else [])
+        for k, e in enumerate(liste):
+            if e.get("istem") and not e.get("dosya"):
+                ad = f"{sh['id']}_{k + 1}" if isinstance(ef, list) else sh["id"]
+                hedef = p / "efekt" / f"{ad}.mp3"
+                if a.yeniden or not hedef.exists():
+                    isler.append(("efekt", ad, lambda e=e, h=hedef: efekt_dosya(e["istem"], e.get("sure"), h)))
     m = s.get("muzik") or {}
     if m.get("istem") and not m.get("dosya"):
         hedef = p / "muzik" / "muzik.mp3"

@@ -54,6 +54,9 @@ rehberin "Hesabımızda işe yarayanlar" bölümüne ekle.
 | `stil` | Tüm Gemini istemlerine eklenen ortak görsel stil |
 | `ses` | `{ses_id, model, dil}` — ElevenLabs seslendirme ayarı |
 | `muzik` | `{istem, sure?, seviye=0.25, kis=true, enstrumantal=true}` ya da hazır dosya `{dosya: "muzik/x.mp3"}`. `kis`: konuşma sırasında müzik kısılır |
+| `crf` / `ek_filtre` | Kalite (16 = çok yüksek) ve ek ffmpeg görüntü filtresi (ör. hafif netleştirme `unsharp=5:5:0.4:5:5:0`) |
+| `ses_yuksekligi` | Hedef ses yüksekliği, varsayılan −14 LUFS (Instagram/TikTok seviyesi) |
+| `altyazi_yukseklik` | Altyazının alttan uzaklığı (dikeyde 95: Instagram arayüzünün üstünde) |
 | `altyazi` | `true/false` — seslendirmeden zamanlanmış altyazı yakılır |
 | `gecis` | `{tur: "fade", sure: 0.6}` — ffmpeg xfade adları: fade, fadeblack, dissolve, wipeleft, slideleft, smoothleft, circleopen, radial… |
 | `sahneler[]` | Aşağıdaki alanlar |
@@ -65,7 +68,13 @@ Sahne alanları: `id` (zorunlu, ör. `s1`), `metin` (seslendirme + altyazı), `g
 ASMR için 0.8–1.2; yalnızca `hiz` 0.5–2 arasındaysa), `hareket` (`yaklas`, `uzaklas`, `sola`, `saga`, `sabit`),
 `hareket_gucu` (0.12), `yerlesim` (`doldur` kırpar, `sigdir` bulanık arka planla sığdırır — kare/yatay görseli dikey videoya koyarken),
 `yazi` + `yazi_konum` (`ust`/`orta`/`alt`) ekrana başlık, `gecis` (bu sahneye giriş geçişi),
-`efekt` `{istem, sure, baslangic, seviye}` ya da `{dosya}`, `altyazi: false`, `ses_dosyasi` (hazır ses kaydı).
+`efekt` `{istem, sure, baslangic, seviye}` ya da `{dosya}`; birden çok efekt için liste (aynı `efekt/tik.mp3` dosyası tekrar kullanılabilir),
+`okunus` (seslendirmenin okuyacağı metin, altyazıda `metin` görünür; ör. "3D" → "üç de", marka adları), `altyazi: false`, `ses_dosyasi` (hazır ses kaydı).
+
+## Gizlilik
+
+Depo herkese açık olabilir. Aile/çocuk görüntüsü, isim ya da müşteri verisi içeren projeleri
+`video-ajani/.gitignore`'a ekle, commit etme. Kullanıcıya bunu söyle.
 
 ## Anahtarlar ve maliyet
 
