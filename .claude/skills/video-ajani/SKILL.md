@@ -40,6 +40,10 @@ rehberin "Hesabımızda işe yarayanlar" bölümüne ekle.
    Kredi harcatan her Meshy çağrısından önce kullanıcıdan onay al.
 6. **Kurgu (ücretsiz).** `python3 video-ajani/araclar/montaj.py kurgu video-ajani/projeler/<ad>`
    (hızlı önizleme: `--taslak`). Çıktı: `cikti/<ad>.mp4`, `cikti/<ad>.srt`, `cikti/<ad>-kareler.jpg`.
+6b. **Kapak:** senaryoya `"kapak": {video, zaman, yazi, y, alt_yazi, alt_y}` ekle →
+   `montaj.py kapak <proje>` → `cikti/kapak.jpg` (profil ızgarası 3:4 kırptığı için yazıları %15–85 yükseklikte tut).
+   **Varyantlar:** Aynı görüntü ve seslerle farklı kanca/uzunluk denemek için yeni proje klasörü aç, dosyaları
+   `../ana-proje/...` göreli yollarıyla kullan; yalnızca değişen cümleleri seslendir.
 7. **Kontrol et, sonra teslim et.** `-kareler.jpg` dosyasını Read ile aç: kırpma, altyazı taşması, yanlış görsel var mı bak.
    Sorun yoksa videoyu kullanıcıya gönder (SendUserFile varsa onunla). Geri bildirime göre senaryoyu düzenle,
    yalnızca değişen sesi `--yeniden` ile değil, ilgili `ses/<id>.mp3` dosyasını silip yeniden üreterek güncelle.
@@ -69,6 +73,9 @@ ASMR için 0.8–1.2; yalnızca `hiz` 0.5–2 arasındaysa), `hareket` (`yaklas`
 `hareket_gucu` (0.12), `yerlesim` (`doldur` kırpar, `sigdir` bulanık arka planla sığdırır — kare/yatay görseli dikey videoya koyarken),
 `yazi` + `yazi_konum` (`ust`/`orta`/`alt`) ekrana başlık, `gecis` (bu sahneye giriş geçişi),
 `efekt` `{istem, sure, baslangic, seviye}` ya da `{dosya}`; birden çok efekt için liste (aynı `efekt/tik.mp3` dosyası tekrar kullanılabilir),
+`sayilar` (ekranda "pop" ile beliren büyük sayı/kısa yazı: `[{metin, baslangic | kelime, sure, konum:[x,y], efekt, efekt_seviye}]`;
+`kelime` verilirse seslendirmede o kelimenin söylendiği ana oturur, ör. "bire" → "1"), `sayi_konum` (sahnenin varsayılan sayı konumu),
+`ses_dosyasi` (başka projedeki sesi tekrar kullanmak için göreli yol; varyant videolarda sesi yeniden üretme),
 `okunus` (seslendirmenin okuyacağı metin, altyazıda `metin` görünür; ör. "3D" → "üç de", marka adları), `altyazi: false`, `ses_dosyasi` (hazır ses kaydı).
 
 ## Gizlilik

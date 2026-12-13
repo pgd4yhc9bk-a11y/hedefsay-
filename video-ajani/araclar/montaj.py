@@ -317,7 +317,22 @@ def kurgu(a):
         klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama, s.get("ek_filtre", "")))
 
     # Altyazı
-    srt, ass_gruplari = [], []
+    srt, ass_gruplari, sayilar, ek_efektler = [], [], [], []
+    for pl in plan:  # ekranda beliren sayılar: sahneye göre saniye ya da seslendirmedeki bir kelimeye göre
+        sh = pl["sh"]
+        for e in sh.get("sayilar", []):
+            t0 = pl["bas"] + float(e.get("baslangic", 0))
+            if e.get("kelime") and pl["ses"] and pl["ses"].with_suffix(".json").exists():
+                kel = kelimeler_hizalamadan(json.loads(pl["ses"].with_suffix(".json").read_text(encoding="utf-8")))
+                aranan = e["kelime"].lower()
+                for k, b0, _ in kel:
+                    if k.lower().strip(".,!?…:;").startswith(aranan):
+                        t0 = pl["ses_bas"] + b0
+                        break
+            x, y = e.get("konum", sh.get("sayi_konum", [0.5, 0.42]))
+            sayilar.append((t0, t0 + float(e.get("sure", 0.9)), x, y, e["metin"]))
+            if e.get("efekt"):
+                ek_efektler.append((p / e["efekt"], t0, float(e.get("efekt_seviye", 0.8))))
     if s.get("altyazi", True):
         for pl in plan:
             sh = pl["sh"]
@@ -343,7 +358,7 @@ def kurgu(a):
 
     # Ses karışımı
     ses_yolu = calisma / "karisim.m4a"
-    ses_karisimi(p, s, plan, toplam, ses_yolu)
+    ses_karisimi(p, s, plan, toplam, ses_yolu, ek_efektler)
 
     # Birleştirme + geçişler + altyazı + ses
     girdiler, filtre = [], []
@@ -358,9 +373,10 @@ def kurgu(a):
         else:
             filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0{etiket}")
         onceki = etiket
-    if ass_gruplari:
+    if ass_gruplari or sayilar:
         ass_yolu = ass_olustur(ass_gruplari, W, H, calisma / "altyazi.ass",
-                               vurgu=s.get("vurgu_rengi", "#FFD84D"), alttan=s.get("altyazi_yukseklik"))
+                               vurgu=s.get("vurgu_rengi", "#FFD84D"), alttan=s.get("altyazi_yukseklik"),
+                               sayilar=sayilar)
 
         def kac(x):
             return str(x).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
@@ -398,9 +414,15 @@ def ses_var_mi(dosya: Path) -> bool:
     return bool(cikti)
 
 
-def ses_karisimi(p, s, plan, toplam, hedef):
+def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
     girdiler, filtre, sesler, efektler = [], [], [], []
     n = 0
+    for yol, t0, seviye in ek_efektler:
+        girdiler += ["-i", yol]
+        ms = int(t0 * 1000)
+        filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,volume={seviye},adelay={ms}|{ms}[e{n}]")
+        efektler.append(f"[e{n}]")
+        n += 1
     for pl in plan:
         if pl["ses"]:
             girdiler += ["-i", pl["ses"]]
@@ -460,11 +482,37 @@ def ses_karisimi(p, s, plan, toplam, hedef):
     ff(*girdiler, "-filter_complex", ";".join(filtre), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", hedef)
 
 
+def kapak(a):
+    """Instagram kapağı: videodan bir kare + Classic etiket. Profil ızgarası 3:4 kırptığı için yazı ortada."""
+    p = Path(a.klasor).resolve()
+    s = senaryo_oku(p)
+    k = s.get("kapak") or hata("senaryoda 'kapak' alanı yok: {video, zaman, yazi}")
+    W, H = FORMATLAR.get(s.get("format", "9:16"), FORMATLAR["9:16"])
+    (p / "cikti").mkdir(exist_ok=True)
+    kare = p / "cikti" / "_kare.png"
+    ek = s.get("ek_filtre", "")
+    ff("-ss", k.get("zaman", 0), "-i", p / k["video"], "-frames:v", 1, "-vf",
+       f"{yerlesim_zinciri(W, H, 'doldur')}" + (f",{ek}" if ek else ""), kare)
+    from PIL import Image
+    taban = Image.open(kare).convert("RGBA")
+    etiket = Image.open(etiket_png(k["yazi"], W, p / "cikti" / "_etiket.png", k.get("stil", "klasik")))
+    taban.alpha_composite(etiket, ((W - etiket.width) // 2, round(H * float(k.get("y", 0.30)))))
+    if k.get("alt_yazi"):
+        alt = Image.open(etiket_png(k["alt_yazi"], W, p / "cikti" / "_alt.png", "koyu"))
+        taban.alpha_composite(alt, ((W - alt.width) // 2, round(H * float(k.get("alt_y", 0.72)))))
+    hedef = p / "cikti" / "kapak.jpg"
+    taban.convert("RGB").save(hedef, quality=93)
+    for x in ("_kare.png", "_etiket.png", "_alt.png"):
+        (p / "cikti" / x).unlink(missing_ok=True)
+    print(hedef)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = ap.add_subparsers(dest="komut", required=True)
     x = alt.add_parser("durum"); x.add_argument("klasor"); x.set_defaults(f=durum)
     x = alt.add_parser("istemler"); x.add_argument("klasor"); x.set_defaults(f=istemler)
+    x = alt.add_parser("kapak"); x.add_argument("klasor"); x.set_defaults(f=kapak)
     x = alt.add_parser("kurgu"); x.add_argument("klasor"); x.add_argument("--taslak", action="store_true")
     x.add_argument("--calismayi-tut", action="store_true", help="ara dosyaları (.calisma) silme")
     x.set_defaults(f=kurgu)

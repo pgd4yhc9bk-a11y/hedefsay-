@@ -106,8 +106,9 @@ def kelime_gruplari(kelimeler, en_cok_kelime=3, en_cok_harf=18):
     return gruplar
 
 
-def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None) -> Path:
-    """gruplar_zamanli: [[(kelime, mutlak_bas, mutlak_son), ...], ...]"""
+def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None, sayilar=None) -> Path:
+    """gruplar_zamanli: [[(kelime, mutlak_bas, mutlak_son), ...], ...]
+    sayilar: [(bas, son, x_oran, y_oran, metin)] – ekranda "pop" ile beliren büyük sayı/kısa yazılar."""
     dikey = H > W
     boyut = round(W * (0.11 if dikey else 0.062))  # Poppins satır payı büyük: görünen harf ≈ boyut/1.4
     kontur = max(3, round(boyut * 0.07))
@@ -124,6 +125,8 @@ def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None
         "MarginR, MarginV, Encoding",
         f"Style: Kelime,{ALTYAZI_FONTU},{boyut},&H00FFFFFF,&H00FFFFFF,&H00141414,&H78000000,0,0,0,0,100,100,0,0,1,"
         f"{kontur},{golge},2,{round(W * 0.07)},{round(W * 0.07)},{alttan},1",
+        f"Style: Sayi,{ALTYAZI_FONTU},{round(W * 0.30)},{vurgu_ass},&H00FFFFFF,&H00141414,&H64000000,0,0,0,0,100,100,0,0,1,"
+        f"{round(W * 0.016)},{round(W * 0.006)},5,0,0,0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     for gi, grup in enumerate(gruplar_zamanli):
@@ -141,5 +144,9 @@ def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None
                 parcalar.append(f"{{\\c{vurgu_ass}}}{k}{{\\c{beyaz}}}" if i == j else k)
             pop = "{\\fscx86\\fscy86\\t(0,110,\\fscx100\\fscy100)}" if j == 0 else ""
             satirlar.append(f"Dialogue: 0,{_ass_zaman(bas)},{_ass_zaman(son)},Kelime,,0,0,0,,{pop}{' '.join(parcalar)}")
+    for bas, son, xo, yo, metin in (sayilar or []):
+        anim = ("{\\an5\\pos(%d,%d)\\fad(0,180)\\fscx30\\fscy30\\t(0,130,\\fscx118\\fscy118)"
+                "\\t(130,240,\\fscx100\\fscy100)}" % (round(W * xo), round(H * yo)))
+        satirlar.append(f"Dialogue: 1,{_ass_zaman(bas)},{_ass_zaman(son)},Sayi,,0,0,0,,{anim}{_kacis(metin)}")
     hedef.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
     return hedef
