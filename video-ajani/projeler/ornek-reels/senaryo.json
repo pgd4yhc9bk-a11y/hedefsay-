@@ -1,0 +1,19 @@
+{
+  "baslik": "Tek Parca Ejderha",
+  "format": "9:16",
+  "fps": 30,
+  "altyazi": false,
+  "gecis": { "tur": "fade", "sure": 0.15 },
+  "muzik": { "istem": "light playful plucked synth and soft percussion, 100 bpm, loopable, instrumental", "seviye": 0.15, "kis": false },
+  "sahneler": [
+    { "id": "h1", "video": "klipler/sokus.mp4", "sure": 2.5, "klip_sesi": 1.1,
+      "yazi": "Bu ejderha yazıcıdan TEK parça çıkıyor", "yazi_konum": "ust" },
+    { "id": "s2", "video": "klipler/baski-timelapse.mp4", "hiz": 20, "sure": 3,
+      "yazi": "14 saatlik baskı → 3 saniye", "yazi_konum": "ust" },
+    { "id": "s3", "video": "klipler/ilk-kivirma.mp4", "sure": 3.5, "klip_sesi": 1.2 },
+    { "id": "s4", "video": "klipler/elde-oynatma.mp4", "sure": 3, "klip_sesi": 1.0,
+      "yazi": "Hangi renk senin? 👇", "yazi_konum": "ust" },
+    { "id": "s5", "video": "klipler/sokus.mp4", "sure": 1.2, "klip_sesi": 1.0,
+      "yazi": "Sipariş için DM 'EJDERHA'", "yazi_konum": "ust" }
+  ]
+}

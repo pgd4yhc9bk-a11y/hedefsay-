@@ -197,12 +197,14 @@ def hareket_ifadesi(hareket, N, guc=0.12):
 
 
 def yazi_filtresi(calisma: Path, ad: str, metin: str, W, H, konum="alt"):
+    boyut = max(24, int(min(W, H) * 0.075))
+    genislik = max(8, int(W * 0.86 / (boyut * 0.62)))
     dosya = calisma / f"{ad}.txt"
-    dosya.write_text(metin, encoding="utf-8")
-    boyut = max(24, int(min(W, H) * 0.07))
-    y = {"ust": "h*0.12", "orta": "(h-text_h)/2"}.get(konum, "h*0.70")
-    return (f"drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=white:"
-            f"borderw={max(2, boyut // 14)}:bordercolor=black@0.8:x=(w-text_w)/2:y={y}")
+    dosya.write_text("\n".join(_sar(metin, genislik)), encoding="utf-8")
+    y = {"ust": "h*0.12", "orta": "(h-text_h)/2"}.get(konum, "h*0.66")
+    return (f"drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=white:text_align=C:"
+            f"line_spacing={boyut // 5}:box=1:boxcolor=black@0.45:boxborderw={boyut // 3}:"
+            f"x=(w-text_w)/2:y={y}")
 
 
 def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama):
@@ -216,8 +218,9 @@ def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama):
     video, gorsel = video_bul(p, sh), gorsel_bul(p, sh)
     if video:
         bas = float(sh.get("video_baslangic", 0))
+        hiz = float(sh.get("hiz", 1))
         ff("-ss", bas, "-stream_loop", -1, "-i", video, "-t", f"{sure:.3f}",
-           "-filter_complex", f"[0:v]{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}[v]",
+           "-filter_complex", f"[0:v]setpts=PTS/{hiz},{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}[v]",
            "-map", "[v]", "-an", *kodlama, cikti)
     elif gorsel:
         hareket = sh.get("hareket") or HAREKETLER[sira % len(HAREKETLER)]
@@ -287,7 +290,14 @@ def kurgu(a):
         ssure = ses_suresi(ses) if ses else 0.0
         on = 0.35 if i == 0 else T + 0.1
         gerekli = on + ssure + 0.35 + (T if i < len(sahneler) - 1 else 0.6)
-        sure = max(float(sh.get("sure") or 0), gerekli if ses else 0, 1.5 if ses else 3.5)
+        varsayilan = 3.5
+        vid = video_bul(p, sh)
+        if vid and not sh.get("sure"):
+            kalan = ses_suresi(vid) - float(sh.get("video_baslangic", 0))
+            varsayilan = max(1.0, min(15.0, kalan / float(sh.get("hiz", 1))))
+        sure = float(sh.get("sure") or varsayilan)
+        if ses:
+            sure = max(sure, gerekli, 1.5)
         plan.append({"sh": sh, "bas": t, "sure": sure, "ses": ses, "ses_bas": t + on, "ses_sure": ssure})
         t += sure - T
     toplam = plan[-1]["bas"] + plan[-1]["sure"]
@@ -370,6 +380,12 @@ def kurgu(a):
     print(f"✓ {hedef}  ({toplam:.1f} sn)\n✓ {kareler}")
 
 
+def ses_var_mi(dosya: Path) -> bool:
+    cikti = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                            "-of", "csv=p=0", str(dosya)], capture_output=True, text=True).stdout.strip()
+    return bool(cikti)
+
+
 def ses_karisimi(p, s, plan, toplam, hedef):
     girdiler, filtre, sesler, efektler = [], [], [], []
     n = 0
@@ -379,6 +395,18 @@ def ses_karisimi(p, s, plan, toplam, hedef):
             ms = int(pl["ses_bas"] * 1000)
             filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[s{n}]")
             sesler.append(f"[s{n}]")
+            n += 1
+        sh = pl["sh"]
+        vid = video_bul(p, sh)
+        klip_sesi = float(sh.get("klip_sesi", 0))
+        hiz = float(sh.get("hiz", 1))
+        if vid and klip_sesi > 0 and 0.5 <= hiz <= 2 and ses_var_mi(vid):
+            girdiler += ["-ss", float(sh.get("video_baslangic", 0)), "-stream_loop", -1, "-i", vid]
+            ms = int(pl["bas"] * 1000)
+            filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,atempo={hiz},atrim=0:{pl['sure']:.3f},"
+                          f"volume={klip_sesi},afade=t=in:d=0.15,afade=t=out:st={max(0, pl['sure'] - 0.3):.3f}:d=0.3,"
+                          f"adelay={ms}|{ms}[e{n}]")
+            efektler.append(f"[e{n}]")
             n += 1
         ef_yol = efekt_bul(p, pl["sh"])
         if ef_yol:

@@ -8,6 +8,15 @@ description: Video kurgu ve montaj ajanı. Kullanıcı bir video, tanıtım film
 Araçlar `video-ajani/araclar/` içinde, projeler `video-ajani/projeler/<proje-adı>/` içinde.
 Tüm konuşma Türkçe. Kullanıcı teknik değil: kısa, sade cümleler, komut çıktısı değil sonuç anlat.
 
+## Instagram / 3D baskı oyuncak videoları
+
+Kullanıcı Instagram, Reels, TikTok ya da oyuncak/ürün satışı için video istiyorsa **önce
+`instagram-3d-oyuncak.md` dosyasını oku** ve oradaki formüllerden (A–H) birini öner. Bu nişte gerçek çekim
+(tabladan söküş, elde oynatma, timelapse, ASMR ses) önceliklidir. Görüntü yoksa o dosyadaki çekim listesini ver.
+Gemini görselleri kanca arka planı, kapak ya da tasarım fikri için kullanılır, ürünün yerine geçmez.
+Örnek: `projeler/ornek-reels/senaryo.json` (formül A). Paylaşım sonrası kullanıcı istatistik verirse
+rehberin "Hesabımızda işe yarayanlar" bölümüne ekle.
+
 ## Akış
 
 1. **Brief al.** Konu, süre (ör. 30 sn), format (`16:9` YouTube, `9:16` Reels/Shorts/TikTok, `1:1`, `4:5`),
@@ -25,7 +34,7 @@ Tüm konuşma Türkçe. Kullanıcı teknik değil: kısa, sade cümleler, komut 
    ("4 seslendirme, toplam ~210 karakter + 30 sn müzik + 1 efekt üretilecek"). Onay gelince `--kuru` olmadan çalıştır.
    Ses seçimi: `eleven.py sesler`. Türkçe için `eleven_v4` modeli + `"dil": "tr"`.
    Seslendirmeden sonra `montaj.py durum` ile süreleri gör.
-5. **3D (Meshy – ücretli kredi, isteğe bağlı).** Tasarımdan dönen 3D önizleme videosu için:
+5. **3D (Meshy, ücretli kredi, isteğe bağlı; çoğu zaman gerekmez).** Kullanıcının kendi tasarım dosyası ya da ekran kaydı varsa onu kullan. Tasarımdan dönen 3D önizleme videosu için:
    `meshy.py gorselden --gorsel <dosya> --klasor projeler/<ad>/3d/<isim>` ya da `meshy.py metinden --istem ...`.
    Çıkan `onizleme.mp4` sahnede `"video": "3d/<isim>/onizleme.mp4"` olarak kullanılır. Kredi: `meshy.py bakiye`.
    Kredi harcatan her Meshy çağrısından önce kullanıcıdan onay al.
@@ -51,7 +60,9 @@ Tüm konuşma Türkçe. Kullanıcı teknik değil: kısa, sade cümleler, komut 
 
 Sahne alanları: `id` (zorunlu, ör. `s1`), `metin` (seslendirme + altyazı), `gorsel_istemi`,
 `gorsel` (varsayılan `gorseller/<id>.png|jpg|webp`), `video` (klip yolu; döngülenir/kesilir), `video_baslangic`,
-`sure` (en az; seslendirme daha uzunsa uzar), `hareket` (`yaklas`, `uzaklas`, `sola`, `saga`, `sabit`),
+`sure` (seslendirme daha uzunsa uzar; video sahnesinde verilmezse klip uzunluğu, en çok 15 sn),
+`hiz` (video hızı: timelapse için 4–30, ağır çekim için 0.5), `klip_sesi` (klibin kendi sesi, 0 kapalı, 1 normal;
+ASMR için 0.8–1.2; yalnızca `hiz` 0.5–2 arasındaysa), `hareket` (`yaklas`, `uzaklas`, `sola`, `saga`, `sabit`),
 `hareket_gucu` (0.12), `yerlesim` (`doldur` kırpar, `sigdir` bulanık arka planla sığdırır — kare/yatay görseli dikey videoya koyarken),
 `yazi` + `yazi_konum` (`ust`/`orta`/`alt`) ekrana başlık, `gecis` (bu sahneye giriş geçişi),
 `efekt` `{istem, sure, baslangic, seviye}` ya da `{dosya}`, `altyazi: false`, `ses_dosyasi` (hazır ses kaydı).
