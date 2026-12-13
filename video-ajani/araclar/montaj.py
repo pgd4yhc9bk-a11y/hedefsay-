@@ -330,7 +330,7 @@ def kurgu(a):
                         t0 = pl["ses_bas"] + b0
                         break
             x, y = e.get("konum", sh.get("sayi_konum", [0.5, 0.42]))
-            sayilar.append((t0, t0 + float(e.get("sure", 0.9)), x, y, e["metin"]))
+            sayilar.append((t0, t0 + float(e.get("sure", 0.9)), x, y, e["metin"], e.get("renk"), e.get("boyut")))
             if e.get("efekt"):
                 ek_efektler.append((p / e["efekt"], t0, float(e.get("efekt_seviye", 0.8))))
     if s.get("altyazi", True):

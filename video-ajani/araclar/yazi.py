@@ -144,9 +144,13 @@ def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None
                 parcalar.append(f"{{\\c{vurgu_ass}}}{k}{{\\c{beyaz}}}" if i == j else k)
             pop = "{\\fscx86\\fscy86\\t(0,110,\\fscx100\\fscy100)}" if j == 0 else ""
             satirlar.append(f"Dialogue: 0,{_ass_zaman(bas)},{_ass_zaman(son)},Kelime,,0,0,0,,{pop}{' '.join(parcalar)}")
-    for bas, son, xo, yo, metin in (sayilar or []):
-        anim = ("{\\an5\\pos(%d,%d)\\fad(0,180)\\fscx30\\fscy30\\t(0,130,\\fscx118\\fscy118)"
-                "\\t(130,240,\\fscx100\\fscy100)}" % (round(W * xo), round(H * yo)))
+    for olay in (sayilar or []):
+        bas, son, xo, yo, metin = olay[:5]
+        renk = olay[5] if len(olay) > 5 else None
+        boyut_orani = olay[6] if len(olay) > 6 else None
+        ek = (f"\\c{_ass_renk(renk)}" if renk else "") + (f"\\fs{round(W * boyut_orani)}" if boyut_orani else "")
+        anim = ("{\\an5\\pos(%d,%d)%s\\fad(0,180)\\fscx30\\fscy30\\t(0,130,\\fscx118\\fscy118)"
+                "\\t(130,240,\\fscx100\\fscy100)}" % (round(W * xo), round(H * yo), ek))
         satirlar.append(f"Dialogue: 1,{_ass_zaman(bas)},{_ass_zaman(son)},Sayi,,0,0,0,,{anim}{_kacis(metin)}")
     hedef.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
     return hedef

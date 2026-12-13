@@ -73,7 +73,7 @@ ASMR için 0.8–1.2; yalnızca `hiz` 0.5–2 arasındaysa), `hareket` (`yaklas`
 `hareket_gucu` (0.12), `yerlesim` (`doldur` kırpar, `sigdir` bulanık arka planla sığdırır — kare/yatay görseli dikey videoya koyarken),
 `yazi` + `yazi_konum` (`ust`/`orta`/`alt`) ekrana başlık, `gecis` (bu sahneye giriş geçişi),
 `efekt` `{istem, sure, baslangic, seviye}` ya da `{dosya}`; birden çok efekt için liste (aynı `efekt/tik.mp3` dosyası tekrar kullanılabilir),
-`sayilar` (ekranda "pop" ile beliren büyük sayı/kısa yazı: `[{metin, baslangic | kelime, sure, konum:[x,y], efekt, efekt_seviye}]`;
+`sayilar` (ekranda "pop" ile beliren büyük sayı/kısa yazı: `[{metin, baslangic | kelime, sure, konum:[x,y], renk:"#hex", boyut:0.17, efekt, efekt_seviye}]`; efekt bir ses dosyası da olabilir, ör. tek kelimelik seslendirme ("Turuncu!") ya da videodan kesilmiş gerçek "tak" sesi;
 `kelime` verilirse seslendirmede o kelimenin söylendiği ana oturur, ör. "bire" → "1"), `sayi_konum` (sahnenin varsayılan sayı konumu),
 `ses_dosyasi` (başka projedeki sesi tekrar kullanmak için göreli yol; varyant videolarda sesi yeniden üretme),
 `okunus` (seslendirmenin okuyacağı metin, altyazıda `metin` görünür; ör. "3D" → "üç de", marka adları), `altyazi: false`, `ses_dosyasi` (hazır ses kaydı).
