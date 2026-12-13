@@ -1,0 +1,40 @@
+{
+  "baslik": "Atölyeden Ekrana",
+  "format": "16:9",
+  "fps": 30,
+  "stil": "sıcak stüdyo ışığı, yumuşak gölgeler, pastel tonlar, sinematik, yüksek detay",
+  "ses": { "ses_id": "JBFqnCBsd6RMkjVDRZzb", "model": "eleven_v4", "dil": "tr" },
+  "muzik": { "istem": "sakin, umut veren akustik gitar ve hafif piyano, 90 bpm, enstrümantal", "seviye": 0.25 },
+  "altyazi": true,
+  "gecis": { "tur": "fade", "sure": 0.6 },
+  "sahneler": [
+    {
+      "id": "s1",
+      "gorsel_istemi": "Bir tasarımcının ahşap masası, üzerinde eskiz defteri ve kalemler, arkada ekranda yarım kalmış bir 3D model",
+      "metin": "Her tasarım, bir masanın üzerinde küçük bir fikirle başlar.",
+      "hareket": "yaklas",
+      "yazi": "Atölyeden Ekrana",
+      "yazi_konum": "orta"
+    },
+    {
+      "id": "s2",
+      "gorsel_istemi": "Bilgisayar ekranında tel kafes görünümünde dönen bir 3D karakter modeli, yakın plan",
+      "metin": "Sonra o fikir, çizgi çizgi, köşe köşe üç boyut kazanır.",
+      "hareket": "sola",
+      "efekt": { "istem": "yumuşak klavye ve fare tıklamaları", "sure": 3, "baslangic": 0.3, "seviye": 0.5 }
+    },
+    {
+      "id": "s3",
+      "gorsel_istemi": "Tamamlanmış, renkli dokulu 3D karakter, stüdyo arka planında kahramanca poz",
+      "metin": "Renkler, dokular ve ışıkla hayat bulur.",
+      "hareket": "uzaklas"
+    },
+    {
+      "id": "s4",
+      "gorsel_istemi": "Bitmiş karakterin posteri bir galeri duvarında, önünde hayranlıkla bakan insanlar",
+      "metin": "Ve sonunda, herkesin görebileceği bir hikâyeye dönüşür.",
+      "hareket": "saga",
+      "gecis": "fadeblack"
+    }
+  ]
+}

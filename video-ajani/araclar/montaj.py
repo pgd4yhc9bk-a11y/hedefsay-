@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""Montaj motoru: senaryo.json'daki sahnelerden (görsel / video klip / yer tutucu kart),
+seslendirme, müzik ve efektlerden altyazılı bir video kurgular. Yalnızca ffmpeg kullanır, ücretsizdir.
+
+Komutlar:
+  python3 montaj.py durum    ../projeler/ornek   # hangi görsel/ses hazır, hangisi eksik
+  python3 montaj.py istemler ../projeler/ornek   # Gemini için görsel istemleri dosyası yazar
+  python3 montaj.py kurgu    ../projeler/ornek   # videoyu üretir (cikti/<ad>.mp4)
+  python3 montaj.py kurgu    ../projeler/ornek --taslak   # yarı çözünürlük, hızlı önizleme
+
+Eksik görseller için sahne numarası ve istemi yazan yer tutucu kart kullanılır;
+böylece görseller gelmeden kurgu ve zamanlama denenebilir.
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from ortak import hata, senaryo_oku, ses_suresi  # noqa: E402
+
+FORMATLAR = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
+HAREKETLER = ["yaklas", "uzaklas", "sola", "saga"]
+GORSEL_UZANTI = (".png", ".jpg", ".jpeg", ".webp")
+YAZI_TIPI = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def ff(*arglar):
+    komut = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *map(str, arglar)]
+    sonuc = subprocess.run(komut, capture_output=True, text=True)
+    if sonuc.returncode != 0:
+        hata("ffmpeg başarısız:\n" + " ".join(komut)[:1500] + "\n" + sonuc.stderr[-2500:])
+
+
+def gorsel_bul(p: Path, sh: dict):
+    if sh.get("gorsel"):
+        yol = p / sh["gorsel"]
+        return yol if yol.exists() else None
+    for uz in GORSEL_UZANTI:
+        yol = p / "gorseller" / f"{sh['id']}{uz}"
+        if yol.exists():
+            return yol
+    return None
+
+
+def video_bul(p: Path, sh: dict):
+    if sh.get("video"):
+        yol = p / sh["video"]
+        return yol if yol.exists() else None
+    return None
+
+
+def ses_bul(p: Path, sh: dict):
+    yol = p / (sh.get("ses_dosyasi") or f"ses/{sh['id']}.mp3")
+    return yol if yol.exists() else None
+
+
+def efekt_bul(p: Path, sh: dict):
+    ef = sh.get("efekt") or {}
+    yol = p / (ef.get("dosya") or f"efekt/{sh['id']}.mp3")
+    return yol if ef and yol.exists() else None
+
+
+def muzik_bul(p: Path, s: dict):
+    m = s.get("muzik") or {}
+    yol = p / (m.get("dosya") or "muzik/muzik.mp3")
+    return yol if m and yol.exists() else None
+
+
+# ---------------------------------------------------------------- durum / istemler
+
+def durum(a):
+    p = Path(a.klasor)
+    s = senaryo_oku(p)
+    eksik_gorsel = 0
+    print(f"{s.get('baslik', p.name)} – {len(s['sahneler'])} sahne, format {s.get('format', '16:9')}")
+    for sh in s["sahneler"]:
+        if video_bul(p, sh):
+            g = "video ✓"
+        elif gorsel_bul(p, sh):
+            g = "görsel ✓"
+        else:
+            g = "görsel ✗"
+            eksik_gorsel += 1
+        sesd = ses_bul(p, sh)
+        ses = f"ses ✓ {ses_suresi(sesd):.1f}sn" if sesd else ("ses ✗" if sh.get("metin") else "ses –")
+        ef = "efekt ✓" if efekt_bul(p, sh) else ("efekt ✗" if sh.get("efekt") else "")
+        print(f"  {sh['id']:<6} {g:<10} {ses:<14} {ef}")
+    if s.get("muzik"):
+        print("  müzik", "✓" if muzik_bul(p, s) else "✗")
+    if eksik_gorsel:
+        print(f"\n{eksik_gorsel} görsel eksik → `montaj.py istemler` ile Gemini istemlerini çıkar.")
+
+
+def istemler(a):
+    p = Path(a.klasor)
+    s = senaryo_oku(p)
+    fmt = s.get("format", "16:9")
+    stil = s.get("stil", "")
+    satirlar = [f"# {s.get('baslik', p.name)} – Gemini görsel istemleri", "",
+                f"Her görseli **{fmt}** en-boy oranında üret ve belirtilen adla kaydet.",
+                "Görselleri sohbete yükleyebilir ya da `gorseller/` klasörüne koyabilirsin.", ""]
+    if stil:
+        satirlar += [f"**Ortak stil (her isteme ekle):** {stil}", ""]
+    for sh in s["sahneler"]:
+        if video_bul(p, sh) or gorsel_bul(p, sh):
+            continue
+        istem = sh.get("gorsel_istemi") or "(istem yazılmamış)"
+        tam = f"{istem}. {stil}".strip() if stil else istem
+        satirlar += [f"## {sh['id']} → `gorseller/{sh['id']}.png`", "", "```", f"{tam} Aspect ratio {fmt}.", "```", ""]
+        if sh.get("metin"):
+            satirlar += [f"_Bu sahnede söylenen: {sh['metin']}_", ""]
+    hedef = p / "gorsel-istemleri.md"
+    hedef.write_text("\n".join(satirlar), encoding="utf-8")
+    print(hedef)
+
+
+# ---------------------------------------------------------------- altyazı
+
+def kelimeler_hizalamadan(hizalama: dict):
+    harfler = hizalama["characters"]
+    bas = hizalama["character_start_times_seconds"]
+    son = hizalama["character_end_times_seconds"]
+    kelimeler, kelime, k_bas, k_son = [], "", None, None
+    for h, t0, t1 in zip(harfler, bas, son):
+        if h.isspace():
+            if kelime:
+                kelimeler.append((kelime, k_bas, k_son))
+            kelime, k_bas = "", None
+            continue
+        if k_bas is None:
+            k_bas = t0
+        kelime += h
+        k_son = t1
+    if kelime:
+        kelimeler.append((kelime, k_bas, k_son))
+    return kelimeler
+
+
+def kelimeler_tahmini(metin: str, sure: float):
+    parcalar = metin.split()
+    toplam = sum(len(k) + 1 for k in parcalar) or 1
+    t, sonuc = 0.0, []
+    for k in parcalar:
+        d = sure * (len(k) + 1) / toplam
+        sonuc.append((k, t, t + d))
+        t += d
+    return sonuc
+
+
+def grupla(kelimeler, en_cok_kelime=6, en_cok_harf=40):
+    gruplar, simdiki = [], []
+    for k in kelimeler:
+        uzunluk = sum(len(x[0]) + 1 for x in simdiki) + len(k[0])
+        if simdiki and (len(simdiki) >= en_cok_kelime or uzunluk > en_cok_harf):
+            gruplar.append(simdiki)
+            simdiki = []
+        simdiki.append(k)
+        if re.search(r"[.!?…]$", k[0]):
+            gruplar.append(simdiki)
+            simdiki = []
+    if simdiki:
+        gruplar.append(simdiki)
+    return [(" ".join(x[0] for x in g), g[0][1], g[-1][2]) for g in gruplar]
+
+
+def zaman(t: float):
+    t = max(0.0, t)
+    ms = int(round(t * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+# ---------------------------------------------------------------- sahne klipleri
+
+def yerlesim_zinciri(W, H, yerlesim):
+    if yerlesim == "sigdir":
+        return (f"split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                f"boxblur=30:3,eq=brightness=-0.08[bg];[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2")
+    return f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}"
+
+
+def hareket_ifadesi(hareket, N, guc=0.12):
+    orta_x, orta_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if hareket == "yaklas":
+        return f"1+{guc}*on/{N}", orta_x, orta_y
+    if hareket == "uzaklas":
+        return f"{1 + guc}-{guc}*on/{N}", orta_x, orta_y
+    if hareket == "sola":
+        return f"{1 + guc}", f"(iw-iw/zoom)*on/{N}", orta_y
+    if hareket == "saga":
+        return f"{1 + guc}", f"(iw-iw/zoom)*(1-on/{N})", orta_y
+    return "1", "0", "0"
+
+
+def yazi_filtresi(calisma: Path, ad: str, metin: str, W, H, konum="alt"):
+    dosya = calisma / f"{ad}.txt"
+    dosya.write_text(metin, encoding="utf-8")
+    boyut = max(24, int(min(W, H) * 0.07))
+    y = {"ust": "h*0.12", "orta": "(h-text_h)/2"}.get(konum, "h*0.70")
+    return (f"drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=white:"
+            f"borderw={max(2, boyut // 14)}:bordercolor=black@0.8:x=(w-text_w)/2:y={y}")
+
+
+def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama):
+    cikti = calisma / f"sahne_{sira:03d}.mp4"
+    N = max(1, round(sure * fps))
+    yerlesim = sh.get("yerlesim", "doldur")
+    ekler = []
+    if sh.get("yazi"):
+        ekler.append(yazi_filtresi(calisma, f"yazi_{sira:03d}", sh["yazi"], W, H, sh.get("yazi_konum", "alt")))
+    son = ",".join(ekler + [f"fps={fps}", "format=yuv420p"])
+    video, gorsel = video_bul(p, sh), gorsel_bul(p, sh)
+    if video:
+        bas = float(sh.get("video_baslangic", 0))
+        ff("-ss", bas, "-stream_loop", -1, "-i", video, "-t", f"{sure:.3f}",
+           "-filter_complex", f"[0:v]{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}[v]",
+           "-map", "[v]", "-an", *kodlama, cikti)
+    elif gorsel:
+        hareket = sh.get("hareket") or HAREKETLER[sira % len(HAREKETLER)]
+        z, x, y = hareket_ifadesi(hareket, N, float(sh.get("hareket_gucu", 0.12)))
+        ff("-i", gorsel, "-filter_complex",
+           f"[0:v]{yerlesim_zinciri(W * 2, H * 2, yerlesim)},setsar=1,"
+           f"zoompan=z='{z}':x='{x}':y='{y}':d={N}:s={W}x{H}:fps={fps},setsar=1,{son}[v]",
+           "-map", "[v]", "-frames:v", N, *kodlama, cikti)
+    else:
+        kart = f"[{sh['id']}] GÖRSEL BEKLENİYOR\n\n" + (sh.get("gorsel_istemi") or "")[:160]
+        satirli = "\n".join(_sar(kart, 34))
+        dosya = calisma / f"kart_{sira:03d}.txt"
+        dosya.write_text(satirli, encoding="utf-8")
+        boyut = max(18, int(min(W, H) * 0.035))
+        ff("-f", "lavfi", "-i", f"color=c=0x1f2a38:s={W}x{H}:d={sure:.3f}:r={fps}", "-filter_complex",
+           f"[0:v]drawtext=fontfile={YAZI_TIPI}:textfile={dosya}:fontsize={boyut}:fontcolor=0xd8e1ea:"
+           f"line_spacing={boyut // 2}:x=(w-text_w)/2:y=(h-text_h)/2,{son}[v]",
+           "-map", "[v]", "-frames:v", N, *kodlama, cikti)
+    return cikti
+
+
+def _sar(metin, genislik):
+    satirlar = []
+    for paragraf in metin.split("\n"):
+        satir = ""
+        for kelime in paragraf.split():
+            if len(satir) + len(kelime) + 1 > genislik and satir:
+                satirlar.append(satir)
+                satir = kelime
+            else:
+                satir = f"{satir} {kelime}".strip()
+        satirlar.append(satir)
+    return satirlar
+
+
+# ---------------------------------------------------------------- kurgu
+
+def kurgu(a):
+    if not shutil.which("ffmpeg"):
+        hata("ffmpeg kurulu değil.")
+    p = Path(a.klasor).resolve()
+    s = senaryo_oku(p)
+    W, H = FORMATLAR.get(s.get("format", "16:9"), FORMATLAR["16:9"])
+    fps = int(s.get("fps", 30))
+    if a.taslak:
+        W, H, fps = W // 2 // 2 * 2, H // 2 // 2 * 2, min(fps, 24)
+    kodlama = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "28"] if a.taslak
+               else ["-c:v", "libx264", "-preset", "medium", "-crf", "18"])
+    gecis = s.get("gecis") or {}
+    T = float(gecis.get("sure", 0.5))
+    varsayilan_gecis = gecis.get("tur", "fade")
+    sahneler = s["sahneler"]
+    if not sahneler:
+        hata("Senaryoda sahne yok.")
+    if len(sahneler) == 1:
+        T = 0.0
+
+    calisma = p / ".calisma"
+    if calisma.exists():
+        shutil.rmtree(calisma)
+    calisma.mkdir()
+
+    # Zamanlama: sahne i, bas[i]'de başlar; sonraki sahne T saniye üst üste biner.
+    plan, t = [], 0.0
+    for i, sh in enumerate(sahneler):
+        ses = ses_bul(p, sh)
+        ssure = ses_suresi(ses) if ses else 0.0
+        on = 0.35 if i == 0 else T + 0.1
+        gerekli = on + ssure + 0.35 + (T if i < len(sahneler) - 1 else 0.6)
+        sure = max(float(sh.get("sure") or 0), gerekli if ses else 0, 1.5 if ses else 3.5)
+        plan.append({"sh": sh, "bas": t, "sure": sure, "ses": ses, "ses_bas": t + on, "ses_sure": ssure})
+        t += sure - T
+    toplam = plan[-1]["bas"] + plan[-1]["sure"]
+
+    print(f"{len(plan)} sahne, toplam {toplam:.1f} sn, {W}x{H} @ {fps}fps")
+    klipler = []
+    for i, pl in enumerate(plan):
+        print(f"  sahne {pl['sh']['id']} ({pl['sure']:.1f} sn)…", flush=True)
+        klipler.append(sahne_klibi(p, pl["sh"], i, pl["sure"], W, H, fps, calisma, kodlama))
+
+    # Altyazı
+    srt = []
+    if s.get("altyazi", True):
+        for pl in plan:
+            sh = pl["sh"]
+            if not sh.get("metin") or sh.get("altyazi") is False:
+                continue
+            hiz = pl["ses"].with_suffix(".json") if pl["ses"] else None
+            if hiz and hiz.exists():
+                kel = kelimeler_hizalamadan(json.loads(hiz.read_text(encoding="utf-8")))
+            else:
+                kel = kelimeler_tahmini(sh["metin"], pl["ses_sure"] or max(1.0, pl["sure"] - T - 0.5))
+            for metin, b0, b1 in grupla(kel):
+                srt.append((pl["ses_bas"] + b0, pl["ses_bas"] + b1 + 0.15, metin))
+    srt.sort()
+    for i in range(len(srt) - 1):  # üst üste binmeyi önle
+        if srt[i][1] > srt[i + 1][0]:
+            srt[i] = (srt[i][0], srt[i + 1][0] - 0.02, srt[i][2])
+    srt_yolu = calisma / "altyazi.srt"
+    srt_yolu.write_text("\n".join(f"{i + 1}\n{zaman(b0)} --> {zaman(b1)}\n{m}\n" for i, (b0, b1, m) in enumerate(srt)),
+                        encoding="utf-8")
+
+    # Ses karışımı
+    ses_yolu = calisma / "karisim.m4a"
+    ses_karisimi(p, s, plan, toplam, ses_yolu)
+
+    # Birleştirme + geçişler + altyazı + ses
+    girdiler, filtre = [], []
+    for k in klipler:
+        girdiler += ["-i", k]
+    onceki = "[0:v]"
+    for i in range(1, len(klipler)):
+        tur = plan[i]["sh"].get("gecis") or varsayilan_gecis
+        etiket = f"[x{i}]"
+        if T > 0:
+            filtre.append(f"{onceki}[{i}:v]xfade=transition={tur}:duration={T}:offset={plan[i]['bas']:.3f}{etiket}")
+        else:
+            filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0{etiket}")
+        onceki = etiket
+    if srt:
+        fboyut = 15 if W >= H else 11
+        stil = (f"FontName=DejaVu Sans,FontSize={fboyut},Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,"
+                f"BorderStyle=1,Outline=1.6,Shadow=0,MarginV={28 if W >= H else 60}")
+        yol = str(srt_yolu).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")
+        filtre.append(f"{onceki}subtitles='{yol}':force_style='{stil}'[vs]")
+        onceki = "[vs]"
+    filtre.append(f"{onceki}format=yuv420p[vout]")
+    ses_girdi = len(klipler)
+    cikti_klasoru = p / "cikti"
+    cikti_klasoru.mkdir(exist_ok=True)
+    ad = "taslak" if a.taslak else re.sub(r"[^a-z0-9]+", "-", s.get("baslik", "video").lower()
+                                           .translate(str.maketrans("çğıöşüâî", "cgiosuai"))).strip("-") or "video"
+    hedef = cikti_klasoru / f"{ad}.mp4"
+    print("  birleştiriliyor…", flush=True)
+    ff(*girdiler, "-i", ses_yolu, "-filter_complex", ";".join(filtre), "-map", "[vout]", "-map", f"{ses_girdi}:a",
+       *kodlama, "-c:a", "aac", "-b:a", "192k", "-t", f"{toplam:.3f}", "-movflags", "+faststart", hedef)
+    shutil.copy(srt_yolu, cikti_klasoru / f"{ad}.srt")
+
+    # Her sahnenin ortasından bir kare: hızlı görsel kontrol için kontak sayfası
+    kareler = cikti_klasoru / f"{ad}-kareler.jpg"
+    for i, pl in enumerate(plan):
+        ff("-ss", f"{pl['bas'] + pl['sure'] / 2:.2f}", "-i", hedef, "-frames:v", 1, "-vf", "scale=480:-2",
+           calisma / f"kare_{i:03d}.png")
+    sutun = min(4, len(plan))
+    satir = (len(plan) + sutun - 1) // sutun
+    ff("-framerate", 1, "-i", calisma / "kare_%03d.png", "-vf", f"tile={sutun}x{satir}:padding=6:color=white",
+       "-frames:v", 1, kareler)
+    if not a.calismayi_tut:
+        shutil.rmtree(calisma)
+    print(f"✓ {hedef}  ({toplam:.1f} sn)\n✓ {kareler}")
+
+
+def ses_karisimi(p, s, plan, toplam, hedef):
+    girdiler, filtre, sesler, efektler = [], [], [], []
+    n = 0
+    for pl in plan:
+        if pl["ses"]:
+            girdiler += ["-i", pl["ses"]]
+            ms = int(pl["ses_bas"] * 1000)
+            filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[s{n}]")
+            sesler.append(f"[s{n}]")
+            n += 1
+        ef_yol = efekt_bul(p, pl["sh"])
+        if ef_yol:
+            ef = pl["sh"]["efekt"]
+            girdiler += ["-i", ef_yol]
+            ms = int((pl["bas"] + float(ef.get("baslangic", 0))) * 1000)
+            filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,volume={ef.get('seviye', 0.8)},"
+                          f"adelay={ms}|{ms}[e{n}]")
+            efektler.append(f"[e{n}]")
+            n += 1
+    katmanlar = []
+    if sesler:
+        filtre.append(f"{''.join(sesler)}amix=inputs={len(sesler)}:normalize=0,asplit=2[konusma][yan]")
+        katmanlar.append("[konusma]")
+    if efektler:
+        filtre.append(f"{''.join(efektler)}amix=inputs={len(efektler)}:normalize=0[efektler]")
+        katmanlar.append("[efektler]")
+    muzik = muzik_bul(p, s)
+    if muzik:
+        m = s["muzik"]
+        girdiler += ["-stream_loop", -1, "-i", muzik]
+        bitis = max(0.0, toplam - 2.5)
+        filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:{toplam:.3f},"
+                      f"volume={m.get('seviye', 0.25)},afade=t=in:d=1,afade=t=out:st={bitis:.3f}:d=2.5[m0]")
+        if sesler and m.get("kis", True):
+            filtre.append("[m0][yan]sidechaincompress=threshold=0.02:ratio=6:attack=30:release=500[muzik]")
+        else:
+            if sesler:
+                filtre.append("[yan]anullsink")
+            filtre.append("[m0]anull[muzik]")
+        katmanlar.append("[muzik]")
+        n += 1
+    elif sesler:
+        filtre.append("[yan]anullsink")
+    if not katmanlar:
+        ff("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{toplam:.3f}", "-c:a", "aac", hedef)
+        return
+    filtre.append(f"{''.join(katmanlar)}amix=inputs={len(katmanlar)}:normalize=0,"
+                  f"apad,atrim=0:{toplam:.3f},alimiter=limit=0.95[out]")
+    ff(*girdiler, "-filter_complex", ";".join(filtre), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", hedef)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    alt = ap.add_subparsers(dest="komut", required=True)
+    x = alt.add_parser("durum"); x.add_argument("klasor"); x.set_defaults(f=durum)
+    x = alt.add_parser("istemler"); x.add_argument("klasor"); x.set_defaults(f=istemler)
+    x = alt.add_parser("kurgu"); x.add_argument("klasor"); x.add_argument("--taslak", action="store_true")
+    x.add_argument("--calismayi-tut", action="store_true", help="ara dosyaları (.calisma) silme")
+    x.set_defaults(f=kurgu)
+    a = ap.parse_args()
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()
