@@ -56,6 +56,8 @@ def video_bul(p: Path, sh: dict):
 
 def ses_bul(p: Path, sh: dict):
     yol = p / (sh.get("ses_dosyasi") or f"ses/{sh['id']}.mp3")
+    if not sh.get("ses_dosyasi") and not yol.exists() and (p / f"ses/{sh['id']}.wav").exists():
+        yol = p / f"ses/{sh['id']}.wav"
     return yol if yol.exists() else None
 
 
@@ -231,8 +233,18 @@ def sahne_klibi(p, sh, sira, sure, W, H, fps, calisma: Path, kodlama, ek_filtre=
     if video:
         bas = float(sh.get("video_baslangic", 0))
         hiz = float(sh.get("hiz", 1))
+        k = sh.get("kadraj")
+        if k:  # videoda bir noktaya yakınlaş; zoom_son verilirse sahne boyunca yavaşça ilerler
+            z0 = float(k.get("zoom", 1.25))
+            z1 = float(k.get("zoom_son", z0))
+            cx, cy = float(k.get("x", 0.5)), float(k.get("y", 0.5))
+            zincir = (f"fps={fps},{yerlesim_zinciri(W * 2, H * 2, yerlesim)},setsar=1,"
+                      f"zoompan=z='{z0}+({z1 - z0})*on/{N}':x='max(0,min(iw-iw/zoom,{cx}*iw-iw/zoom/2))':"
+                      f"y='max(0,min(ih-ih/zoom,{cy}*ih-ih/zoom/2))':d=1:s={W}x{H}:fps={fps}")
+        else:
+            zincir = yerlesim_zinciri(W, H, yerlesim)
         ff("-ss", bas, "-stream_loop", -1, "-i", video, *ek_girdi, "-t", f"{sure:.3f}",
-           "-filter_complex", f"[0:v]setpts=PTS/{hiz},{yerlesim_zinciri(W, H, yerlesim)},setsar=1,{son}{cikis}",
+           "-filter_complex", f"[0:v]setpts=PTS/{hiz},{zincir},setsar=1,{son}{cikis}",
            "-map", "[v]", "-an", *kodlama, cikti)
     elif gorsel:
         hareket = sh.get("hareket") or HAREKETLER[sira % len(HAREKETLER)]
@@ -360,8 +372,12 @@ def kurgu(a):
         ssure = ses_suresi(ses) if ses else 0.0
         son_sahne = i == len(sahneler) - 1
         T_cikis = 0.0 if son_sahne else Tg[i + 1]
-        on = 0.35 if i == 0 else Tg[i] + 0.1
-        gerekli = on + ssure + 0.35 + (T_cikis if not son_sahne else 0.6)
+        # akici_ses: tek çekimden bölünmüş sesler boşluksuz art arda gelir (doğal akış)
+        akici = bool(s.get("akici_ses"))
+        on = 0.35 if i == 0 else Tg[i] + (0.0 if akici else 0.1)
+        on = float(sh.get("ses_on", on))
+        kuyruk = 0.0 if akici else 0.35
+        gerekli = on + ssure + kuyruk + (T_cikis if not son_sahne else 0.6)
         varsayilan = 3.5
         vid = video_bul(p, sh)
         if vid and not sh.get("sure"):
@@ -372,7 +388,7 @@ def kurgu(a):
         else:
             sure = float(sh.get("sure") or varsayilan)
         # Ritim: kesme anını bir sonraki müzik vuruşuna kadar uzat (görüntü yetiyorsa).
-        if vurus and not son_sahne and sh.get("ritim", True) and sahneler[i + 1].get("gecis") != "kes":
+        if vurus and not (akici and ses) and not son_sahne and sh.get("ritim", True) and sahneler[i + 1].get("gecis") != "kes":
             kesme = t + sure - T_cikis / 2
             sonraki = next((v for v in vurus if v >= kesme - 0.02), None)
             en_fazla = 99.0
@@ -544,7 +560,7 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
         filtre.append(f"{''.join(sesler)}amix=inputs={len(sesler)}:normalize=0,asplit=2[konusma][yan]")
         katmanlar.append("[konusma]")
     if efektler:
-        filtre.append(f"{''.join(efektler)}amix=inputs={len(efektler)}:normalize=0[efektler]")
+        filtre.append(f"{''.join(efektler)}amix=inputs={len(efektler)}:normalize=0,acompressor=threshold=0.08:ratio=6:attack=1:release=60:makeup=1,alimiter=limit=0.35:attack=1:release=40[efektler]")
         katmanlar.append("[efektler]")
     muzik = muzik_bul(p, s)
     if muzik:
@@ -570,7 +586,16 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
     filtre.append(f"{''.join(katmanlar)}amix=inputs={len(katmanlar)}:normalize=0,"
                   f"apad,atrim=0:{toplam:.3f},loudnorm=I={s.get('ses_yuksekligi', -14)}:TP=-1.5:LRA=11,"
                   f"aresample=44100[out]")
-    ff(*girdiler, "-filter_complex", ";".join(filtre), "-map", "[out]", "-c:a", "aac", "-b:a", "192k", hedef)
+    ham = hedef.with_name("karisim_ham.wav")
+    ff(*girdiler, "-filter_complex", ";".join(filtre), "-map", "[out]", ham)
+    # İkinci geçiş: tek geçişli loudnorm tepe sınırına takılırsa hedefin altında kalır; ölç, kazancı ekle, sınırla.
+    hedef_lufs = float(s.get("ses_yuksekligi", -14))
+    olcum = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(ham), "-af", "ebur128", "-f", "null", "-"],
+                           capture_output=True, text=True).stderr
+    m = re.findall(r"I:\s+(-?[\d.]+) LUFS", olcum)
+    fark = (hedef_lufs - float(m[-1])) if m else 0.0
+    af = f"volume={fark:.2f}dB,alimiter=limit=0.74:attack=2:release=50:level=0" if fark > 0.4 else "anull"
+    ff("-i", ham, "-af", af, "-c:a", "aac", "-b:a", "192k", hedef)
 
 
 def kapak(a):

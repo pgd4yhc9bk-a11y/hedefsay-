@@ -100,3 +100,16 @@ Depo herkese açık olabilir. Aile/çocuk görüntüsü, isim ya da müşteri ve
 - **Ritim:** `muzik.bpm` verilirse sahne kesmeleri müziğin vuruşlarına kaydırılır (en fazla 0.7 vuruş; görüntü yetiyorsa). Sahnede `"ritim": false` kapatır, `video_bitis` görüntü sınırını belirler.
 - **Sert kesme:** `"gecis": "kes"` o sahneye geçişsiz keser; hız rampası için: gerçek hızda kısa bir sahne (0.3–0.5 sn) + aynı yerden `"gecis":"kes"` ile `hiz: 0.4` ağır çekim.
 - `yazi_konum` sayı da olabilir (ekran yüksekliğinin oranı, ör. 0.71). `"yazi_belirme": false` etiketi ilk kareden görünür yapar (kancada önerilir).
+
+## Doğal, akıcı seslendirme (yapay zeka hissini azaltmak için)
+
+- Sahne sahne ayrı üretmek yerine **tek çekim**: `python3 eleven.py tek-cekim <proje>` tüm repliği tek seferde seslendirir (cümleler arası tonlama doğal kalır), duraklamaların ortasından bölerek `ses/<id>.wav` + hizalama `.json` yazar. Senaryoya `"akici_ses": true` ekle: sesler boşluksuz art arda dizilir, geçişler konuşma sürerken olur.
+- `"ses": {"ayarlar": {"stability": 0.4, "similarity_boost": 0.8, "style": 0.3, "use_speaker_boost": true, "speed": 1.0}}`: daha canlı, daha az monoton ton.
+- Metni konuşma dilinde yaz: kısa cümleler, `…` ile nefes payı, slogan/terim yığını yerine somut gündelik örnek ("ileride kavanoz açmanın temeli").
+- Üretimden sonra kontrol için bir parçayı speech-to-text ile geri yaz (marka adının okunuşu).
+- `ses_on`: sahnede sesin başlama anı (ör. kancada önce gerçek ses duyulsun, 1.3 sn sonra konuşma).
+
+## Videoda yakın plan
+
+- `"kadraj": {"x": 0.6, "y": 0.64, "zoom": 1.3, "zoom_son": 1.45}` videonun o noktasına yakınlaşır; `zoom_son` ile sahne boyunca yavaş itme (profesyonel kamera hissi). Kaynak çözünürlüğü düşükse zoom ≤ 1.45.
+- Ses seviyesi iki geçişlidir: tek geçişli loudnorm tepelere (dökülen parça, tak sesi) takılırsa ölçülüp kazanç + limiter eklenir.

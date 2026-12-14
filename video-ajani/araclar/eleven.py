@@ -35,10 +35,14 @@ def sesler(_):
         print(f"{s['voice_id']}  {s['name']:<24} {ek}")
 
 
-def seslendir_dosya(metin, cikti: Path, ses_id=VARSAYILAN_SES, model=VARSAYILAN_MODEL, dil="tr"):
-    """Seslendirir; mümkünse harf zamanlamasını (altyazı için) cikti.json'a yazar."""
+def seslendir_dosya(metin, cikti: Path, ses_id=VARSAYILAN_SES, model=VARSAYILAN_MODEL, dil="tr", ayarlar=None,
+                    ham=False):
+    """Seslendirir; mümkünse harf zamanlamasını (altyazı için) cikti.json'a yazar.
+    ham=True: API yanıtını (ses + metinle birebir hizalama) döndürür."""
     cikti.parent.mkdir(parents=True, exist_ok=True)
     govde = {"text": metin, "model_id": model}
+    if ayarlar:
+        govde["voice_settings"] = ayarlar
     if dil:
         govde["language_code"] = dil
     _, tur, veri = istek(f"{API}/text-to-speech/{ses_id}/with-timestamps?output_format=mp3_44100_128",
@@ -46,6 +50,8 @@ def seslendir_dosya(metin, cikti: Path, ses_id=VARSAYILAN_SES, model=VARSAYILAN_
     js = json.loads(veri)
     cikti.write_bytes(base64.b64decode(js["audio_base64"]))
     hizalama = js.get("normalized_alignment") or js.get("alignment")
+    if ham:
+        return js
     if hizalama:
         cikti.with_suffix(".json").write_text(json.dumps(hizalama, ensure_ascii=False), encoding="utf-8")
     return cikti
@@ -68,6 +74,53 @@ def efekt_dosya(istem, sure, cikti: Path):
     _, _, veri = istek(f"{API}/sound-generation?output_format=mp3_44100_128", "POST", b(), govde)
     cikti.write_bytes(veri)
     return cikti
+
+
+def tek_cekim(a):
+    """Projedeki tüm repliği TEK seferde seslendirir (doğal, akıcı tonlama), sonra cümle aralarındaki
+    duraklamaların ortasından sahnelere böler: ses/<id>.wav + ses/<id>.json. Senaryoya "akici_ses": true ekle."""
+    import subprocess
+    p = Path(a.klasor)
+    s = senaryo_oku(p)
+    ses = s.get("ses", {})
+    sahneler = [sh for sh in s["sahneler"] if sh.get("metin")]
+    soylenen = [(sh.get("okunus") or sh["metin"]).strip() for sh in sahneler]
+    tam, araliklar = "", []
+    for t in soylenen:
+        if tam:
+            tam += " "
+        araliklar.append((len(tam), len(tam) + len(t)))
+        tam += t
+    print(f"{len(sahneler)} sahne, {len(tam)} karakter tek çekimde.")
+    if a.kuru:
+        print(tam)
+        return
+    ham_yol = p / "ses" / "_tek_cekim.mp3"
+    js = seslendir_dosya(tam, ham_yol, ses.get("ses_id", VARSAYILAN_SES), ses.get("model", VARSAYILAN_MODEL),
+                         ses.get("dil", "tr"), ses.get("ayarlar"), ham=True)
+    hz = js["alignment"]
+    harf, b0, b1 = hz["characters"], hz["character_start_times_seconds"], hz["character_end_times_seconds"]
+    if "".join(harf) != tam:
+        hata("Hizalama metinle eşleşmedi; sahne sahne üretmeyi dene (proje).")
+    wav = p / "ses" / "_tek_cekim.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ham_yol), "-ar", "44100", str(wav)], check=True)
+    toplam = ses_suresi(wav)
+    sinir = []
+    for (a0, a1) in araliklar:
+        dolu = [i for i in range(a0, a1) if harf[i].strip()]
+        sinir.append((b0[dolu[0]], b1[dolu[-1]]))
+    kesim = [0.0] + [(sinir[i][1] + sinir[i + 1][0]) / 2 for i in range(len(sinir) - 1)] + [toplam]
+    for i, sh in enumerate(sahneler):
+        k0, k1 = kesim[i], kesim[i + 1]
+        hedef = p / "ses" / f"{sh['id']}.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-ss", f"{k0:.3f}", "-to", f"{k1:.3f}",
+                        "-af", "afade=t=in:d=0.01", str(hedef)], check=True)
+        a0, a1 = araliklar[i]
+        parca = {"characters": harf[a0:a1], "character_start_times_seconds": [x - k0 for x in b0[a0:a1]],
+                 "character_end_times_seconds": [x - k0 for x in b1[a0:a1]]}
+        hedef.with_suffix(".json").write_text(json.dumps(parca, ensure_ascii=False), encoding="utf-8")
+        print(f"  {sh['id']}: {k1 - k0:.2f} sn")
+    print(f"✓ tek çekim {toplam:.1f} sn → ses/<id>.wav")
 
 
 def proje(a):
@@ -128,6 +181,8 @@ def main():
     x.set_defaults(f=lambda a: print(efekt_dosya(a.istem, a.sure, Path(a.cikti))))
     x = alt.add_parser("proje"); x.add_argument("klasor"); x.add_argument("--kuru", action="store_true"); x.add_argument("--yeniden", action="store_true")
     x.set_defaults(f=proje)
+    x = alt.add_parser("tek-cekim"); x.add_argument("klasor"); x.add_argument("--kuru", action="store_true")
+    x.set_defaults(f=tek_cekim)
     a = ap.parse_args()
     a.f(a)
 
