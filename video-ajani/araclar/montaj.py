@@ -552,7 +552,7 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
             girdiler += ["-ss", float(sh.get("video_baslangic", 0)), "-stream_loop", -1, "-i", vid]
             ms = int(pl["bas"] * 1000)
             filtre.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,atempo={hiz},atrim=0:{pl['sure']:.3f},"
-                          f"volume={klip_sesi},afade=t=in:d=0.15,afade=t=out:st={max(0, pl['sure'] - 0.3):.3f}:d=0.3,"
+                          f"alimiter=limit=0.3:attack=1:release=40:level=0,volume={klip_sesi},afade=t=in:d=0.15,afade=t=out:st={max(0, pl['sure'] - 0.3):.3f}:d=0.3,"
                           f"adelay={ms}|{ms}[e{n}]")
             efektler.append(f"[e{n}]")
             n += 1
@@ -568,7 +568,7 @@ def ses_karisimi(p, s, plan, toplam, hedef, ek_efektler=()):
         filtre.append(f"{''.join(sesler)}amix=inputs={len(sesler)}:normalize=0,asplit=2[konusma][yan]")
         katmanlar.append("[konusma]")
     if efektler:
-        filtre.append(f"{''.join(efektler)}amix=inputs={len(efektler)}:normalize=0,acompressor=threshold=0.08:ratio=6:attack=1:release=60:makeup=1,alimiter=limit=0.35:attack=1:release=40[efektler]")
+        filtre.append(f"{''.join(efektler)}amix=inputs={len(efektler)}:normalize=0[efektler]")
         katmanlar.append("[efektler]")
     muzik = muzik_bul(p, s)
     if muzik:
