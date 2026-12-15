@@ -87,6 +87,24 @@ flanşları için iki bileşenli epoksi daha dayanıklıdır. Havalandırılan o
 - PLA 55 °C civarında yumuşar: bulaşık makinesine koymayın, güneşte arabada bırakmayın.
   Nemli bezle silerek temizleyin. Katman çizgileri kir tutabilir, düzenli silin.
 
+## FreeCAD'de inceleme
+
+`freecad/AktiviteKupu.FCStd` dosyasını FreeCAD 1.0 veya daha yeni bir sürümle açın.
+
+- Model ağacında her yüz ayrı bir **App::Part** (`Yuz_Ust`, `Yuz_On` …) ve içinde o yüzün paneli ile
+  mekanizmaları var. Gövde yarımları `Govde` grubunda.
+- **Mekanizmalar çalışıyor:** `Ayarlar` tablosunu açın (çift tık), B sütunundaki değerleri değiştirin.
+  Model kendiliğinden güncellenmezse Ctrl+R ile yeniden hesaplatın.
+  - `aci`: dişliler doğru oranla döner (A 18 diş, B 14, C 16). Çevirme düğmeleri, rulolar ve çark da döner.
+  - `kizak` (0–1): ön yüzdeki yıldız ve yuvarlak düğme dalgalı kızakta kayar.
+  - `surgu` (0–9): arka yüzdeki iki blok sürgü birbirine doğru kayar.
+  - `kol` (−19…+19): arka yüzdeki kol, durdurucular arasında döner.
+- Bir parçanın içini görmek için: Görünüm › Kesit düzlemi (Clipping plane) ya da parçayı Boşluk tuşuyla gizleyin.
+
+Bu belgedeki parçalar düz katı (STEP benzeri) olarak geliyor. Ölçüleri değiştirmek için
+`src/kup.py` dosyasındaki parametreleri düzenleyip belgeyi yeniden üretin:
+`cad run src/freecad_disari.py` ardından FreeCAD'de `freecad/kup_olustur.py` makrosunu çalıştırın.
+
 ## Düzenleme
 
 Model parametrik (`src/kup.py`, build123d / text-to-cad). Ölçüler dosyanın başında:
