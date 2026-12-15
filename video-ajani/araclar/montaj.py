@@ -434,6 +434,14 @@ def kurgu(a):
         if pl["sh"].get("yazi") and s.get("yazi_sesi"):
             y = s["yazi_sesi"]
             ek_efektler.append((Path(y["dosya"]), pl["bas"] + 0.08, float(y.get("seviye", 0.4))))
+    g = s.get("giris_yazisi")
+    if g:
+        from yazi import giris_olaylari
+        _, _, (y0, y1) = giris_olaylari(g, W, H)
+        if g.get("ses"):
+            ek_efektler.append((p / g["ses"], y0, float(g.get("ses_seviyesi", 0.7))))
+        if s.get("yazi_sesi"):
+            ek_efektler.append((Path(s["yazi_sesi"]["dosya"]), y1, float(s["yazi_sesi"].get("seviye", 0.4)) + 0.2))
     if any(pl["sh"]["id"] == "kapanis" for pl in plan):
         s["_muzik_bitis"] = next(pl["bas"] for pl in plan if pl["sh"]["id"] == "kapanis") + 0.6
     if s.get("altyazi", True):
@@ -479,10 +487,10 @@ def kurgu(a):
         else:
             filtre.append(f"{onceki}[{i}:v]concat=n=2:v=1:a=0,settb=1/{fps * 1000}{etiket}")
         onceki = etiket
-    if ass_gruplari or sayilar:
+    if ass_gruplari or sayilar or s.get("giris_yazisi"):
         ass_yolu = ass_olustur(ass_gruplari, W, H, calisma / "altyazi.ass",
                                vurgu=s.get("vurgu_rengi", "#FFD84D"), alttan=s.get("altyazi_yukseklik"),
-                               sayilar=sayilar, kontur=s.get("kontur_rengi", "#141414"))
+                               sayilar=sayilar, kontur=s.get("kontur_rengi", "#141414"), giris=s.get("giris_yazisi"))
 
         def kac(x):
             return str(x).replace("\\", "/").replace(":", r"\:").replace("'", r"\'")

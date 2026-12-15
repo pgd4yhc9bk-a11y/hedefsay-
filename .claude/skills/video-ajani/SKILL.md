@@ -113,3 +113,7 @@ Depo herkese açık olabilir. Aile/çocuk görüntüsü, isim ya da müşteri ve
 
 - `"kadraj": {"x": 0.6, "y": 0.64, "zoom": 1.3, "zoom_son": 1.45}` videonun o noktasına yakınlaşır; `zoom_son` ile sahne boyunca yavaş itme (profesyonel kamera hissi). Kaynak çözünürlüğü düşükse zoom ≤ 1.45.
 - Ses seviyesi iki geçişlidir: tek geçişli loudnorm tepelere (dökülen parça, tak sesi) takılırsa ölçülüp kazanç + limiter eklenir.
+
+## Daktilo efektli giriş başlığı
+
+`"giris_yazisi": {"metin": "SATIR 1\nSATIR 2\nPART-2", "baslangic": 0.15, "hiz": 20, "bitis": 4.6, "y": 0.075, "boyut": 0.145, "vurgu_satiri": {"2": 1.3}, "ses": "efekt/klavye.wav", "ses_seviyesi": 1.0}`: başlık harf harf yazılır, her harf farklı oyuncak renginde (`renkler` ile değiştirilebilir), bitince küçük bir zıplama + yazı "pop"u. `ses` klavye sesi (yazma süresine kırpılmış; `hiz` harf/sn). Giriş sahnelerindeki üst etiketleri kaldır, çakışmasın. "… test ediyorum PART-N" gibi seri başlıklar için.

@@ -109,8 +109,57 @@ def kelime_gruplari(kelimeler, en_cok_kelime=3, en_cok_harf=18):
     return gruplar
 
 
+OYUNCAK_RENKLERI = ["#FF7A2F", "#8BC34A", "#FFD84D", "#4FC3F7", "#B388FF", "#FF5C8A"]
+
+
+def giris_olaylari(g: dict, W, H, kontur="#2E1C12"):
+    """Daktilo efektiyle yazılan, harf harf renkli giriş başlığı. g: {metin (\\n satır), baslangic, hiz (harf/sn),
+    bitis, y (oran), boyut (W oranı), renkler, vurgu_satiri: {satır_no: boyut_carpani}}."""
+    renkler = g.get("renkler") or OYUNCAK_RENKLERI
+    satirlar = g["metin"].split("\n")
+    t0, hiz = float(g.get("baslangic", 0.15)), float(g.get("hiz", 20))
+    bitis = float(g.get("bitis", t0 + 4))
+    carpan = {int(k): float(v) for k, v in (g.get("vurgu_satiri") or {}).items()}
+    harfler = []  # (satır, karakter, renk)
+    ri = 0
+    for si, satir in enumerate(satirlar):
+        for ch in satir:
+            harfler.append((si, ch, renkler[ri % len(renkler)] if ch.strip() else None))
+            if ch.strip():
+                ri += 1
+    gorunur = [i for i, (_, ch, _) in enumerate(harfler) if ch.strip()]
+    adim = 1.0 / hiz
+    yaz_son = t0 + len(gorunur) * adim
+
+    def metin(n):  # ilk n görünür harf açık, kalanlar saydam (yerleşim sabit kalsın)
+        parca, sinir = [], (gorunur[n - 1] if n else -1)
+        for i, (si, ch, renk) in enumerate(harfler):
+            if i and harfler[i - 1][0] != si:
+                parca.append("\\N")
+                if si in carpan:
+                    parca.append("{\\fs%d}" % round(W * float(g.get("boyut", 0.08)) * carpan[si]))
+            alfa = "&H00&" if i <= sinir else "&HFF&"
+            renk_k = f"\\c{_ass_renk(renk)}" if renk else ""
+            parca.append("{\\alpha%s%s}%s" % (alfa, renk_k, _kacis(ch)))
+        return "".join(parca)
+
+    konum = "{\\an8\\pos(%d,%d)}" % (W // 2, round(H * float(g.get("y", 0.1))))
+    olaylar = []
+    for n in range(1, len(gorunur) + 1):
+        bas = t0 + (n - 1) * adim
+        son = bas + adim if n < len(gorunur) else yaz_son
+        olaylar.append(f"Dialogue: 2,{_ass_zaman(bas)},{_ass_zaman(son)},Giris,,0,0,0,,{konum}{metin(n)}")
+    zipla = "{\\an8\\pos(%d,%d)\\fad(0,300)\\t(0,120,\\fscx110\\fscy110)\\t(120,260,\\fscx100\\fscy100)}" % (
+        W // 2, round(H * float(g.get("y", 0.1))))
+    olaylar.append(f"Dialogue: 2,{_ass_zaman(yaz_son)},{_ass_zaman(bitis)},Giris,,0,0,0,,{zipla}{metin(len(gorunur))}")
+    stil = (f"Style: Giris,{ALTYAZI_FONTU},{round(W * float(g.get('boyut', 0.08)))},&H00FFFFFF,&H00FFFFFF,"
+            f"{_ass_renk(kontur)},&H64000000,0,0,0,0,100,100,1,0,1,{max(4, round(W * 0.009))},"
+            f"{max(2, round(W * 0.005))},8,0,0,0,1")
+    return stil, olaylar, (t0, yaz_son)
+
+
 def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None, sayilar=None,
-                kontur="#141414") -> Path:
+                kontur="#141414", giris=None) -> Path:
     """gruplar_zamanli: [[(kelime, mutlak_bas, mutlak_son), ...], ...]
     sayilar: [(bas, son, x_oran, y_oran, metin)] – ekranda "pop" ile beliren büyük sayı/kısa yazılar."""
     dikey = H > W
@@ -131,8 +180,13 @@ def ass_olustur(gruplar_zamanli, W, H, hedef: Path, vurgu="#FFD84D", alttan=None
         f"{kalinlik},{golge},2,{round(W * 0.07)},{round(W * 0.07)},{alttan},1",
         f"Style: Sayi,{ALTYAZI_FONTU},{round(W * 0.30)},{vurgu_ass},&H00FFFFFF,&H00141414,&H64000000,0,0,0,0,100,100,0,0,1,"
         f"{round(W * 0.016)},{round(W * 0.006)},5,0,0,0,1",
-        "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
+    giris_olay = []
+    if giris:
+        stil, giris_olay, _ = giris_olaylari(giris, W, H, kontur)
+        satirlar.append(stil)
+    satirlar += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    satirlar += giris_olay
     for gi, grup in enumerate(gruplar_zamanli):
         grup_sonu = grup[-1][2] + 0.15
         if gi + 1 < len(gruplar_zamanli):
