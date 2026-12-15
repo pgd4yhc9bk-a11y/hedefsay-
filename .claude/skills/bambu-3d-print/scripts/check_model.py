@@ -73,11 +73,19 @@ def main():
     n = m.face_normals
     zmin = m.bounds[0][2]
     on_bed = m.triangles_center[:, 2] < zmin + 0.05
-    overhang = (n[:, 2] < -np.cos(np.radians(45))) & ~on_bed
-    ratio = m.area_faces[overhang].sum() / m.area * 100
-    print(f"45 dereceden fazla sarkan yuzey: %{ratio:.1f} (alani {m.area_faces[overhang].sum():.0f} mm2)")
+    # tam 45 derece yuzeyler basilabilir: sayisal gurultu icin 1 derece pay
+    asagi = (n[:, 2] < -np.sin(np.radians(46))) & ~on_bed
+    tavan = asagi & (n[:, 2] < -0.995)          # yatay tavan: koprulenir
+    egik = asagi & ~tavan                       # egik sarkma: destek ister
+    a_egik, a_tavan = m.area_faces[egik].sum(), m.area_faces[tavan].sum()
+    ratio = a_egik / m.area * 100
+    print(f"45 dereceden fazla egik sarkma: %{ratio:.1f} ({a_egik:.0f} mm2) | "
+          f"yatay tavan/kopru: {a_tavan:.0f} mm2")
     if ratio > 2:
-        warn.append("Kayda deger sarkma var: destek gerekebilir; pah ekle veya yonlendirmeyi degistir.")
+        warn.append("Kayda deger egik sarkma var: destek gerekebilir; pah ekle veya yonlendirmeyi degistir.")
+    if a_tavan > 0:
+        print("  Not: yatay tavanlar kopru olarak basilir; 10-15 mm'ye kadar sorunsuz, "
+              "daha uzunsa dilimleyicide destek kontrol et.")
 
     # 5) yukseklik / taban orani (A1 bed slinger icin onemli)
     base = m.triangles[on_bed]
