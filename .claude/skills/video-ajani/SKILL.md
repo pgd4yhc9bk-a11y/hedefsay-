@@ -117,3 +117,12 @@ Depo herkese açık olabilir. Aile/çocuk görüntüsü, isim ya da müşteri ve
 ## Daktilo efektli giriş başlığı
 
 `"giris_yazisi": {"metin": "SATIR 1\nSATIR 2\nPART-2", "baslangic": 0.15, "hiz": 20, "bitis": 4.6, "y": 0.075, "boyut": 0.145, "vurgu_satiri": {"2": 1.3}, "ses": "efekt/klavye.wav", "ses_seviyesi": 1.0}`: başlık harf harf yazılır, her harf farklı oyuncak renginde (`renkler` ile değiştirilebilir), bitince küçük bir zıplama + yazı "pop"u. `ses` klavye sesi (yazma süresine kırpılmış; `hiz` harf/sn). Giriş sahnelerindeki üst etiketleri kaldır, çakışmasın. "… test ediyorum PART-N" gibi seri başlıklar için.
+
+## Kullanıcının kendi kurguladığı videoya "sadece ses ve yazı" (ustune.py)
+
+Kullanıcı "videoyla oynama, sadece seslendirme ekle" derse montaj.py DEĞİL `araclar/ustune.py` kullan: görüntüye kesme/hız/renk dokunmaz, kaynak fps korunur.
+1. senaryo.json: `video`, `anlatim.metin` (tek çekim; okunuş yazımıyla, ör. "Ce Vitamini", "Elâ Toys Studio'dan,"), `anlatim.gosterim` (altyazıda düzeltme, ör. {"Ce": "C"}), `yazilar` (adım yazıları: metin, emoji, kelime → o kelime söylenince "pop" ile belirir, renk, golge, y, boyut, sure).
+2. `ustune.py ses <proje> --kuru` → karakter sayısı; sonra `ustune.py ses <proje>`. Anlatım videodan uzunsa metni ortadan kısalt (adım kelimelerinin görüntüyle senkronunu bozma).
+3. `ustune.py kurgu <proje>` → cikti/<proje>.mp4 (renkli emoji Noto Color Emoji ile PNG'ye çizilir).
+- Altyazı turuncu oyuncak üstünde kaybolursa `altyazi_yukseklik` ile boş alana (perde vb.) taşı.
+- Bu markada okunuş: "Elâ Toys Studio" ("Ela" değil).
