@@ -128,14 +128,15 @@ def kurgu(a):
     an = s.get("anlatim") or {}
     ses_yolu = p / "ses" / "anlatim.mp3"
     t0 = float(an.get("baslangic", 0.25))
+    tempo = float(an.get("tempo", 1.0))  # anlatımı perdesini bozmadan hızlandır (videoya sığdırmak için, ≤1.08 önerilir)
     kel = []
     if ses_yolu.exists():
         kel = kelimeler_hizalamadan(json.loads(ses_yolu.with_suffix(".json").read_text(encoding="utf-8")))
         for eski, yeni in (an.get("gosterim") or {}).items():
             kel = [(re.sub(rf"^{re.escape(eski)}", yeni, k), b0, b1) for k, b0, b1 in kel]
-        kel = [(k, b0 + t0, b1 + t0) for k, b0, b1 in kel]
-        if t0 + ses_suresi(ses_yolu) > toplam + 0.05:
-            print(f"! UYARI: anlatım ({t0 + ses_suresi(ses_yolu):.1f} sn) videodan ({toplam:.1f} sn) uzun")
+        kel = [(k, b0 / tempo + t0, b1 / tempo + t0) for k, b0, b1 in kel]
+        if t0 + ses_suresi(ses_yolu) / tempo > toplam + 0.05:
+            print(f"! UYARI: anlatım ({t0 + ses_suresi(ses_yolu) / tempo:.1f} sn) videodan ({toplam:.1f} sn) uzun")
 
     # Adım yazıları: zaman (kelimeye bağlı ya da sabit) + PNG
     yazilar = []
@@ -190,7 +191,7 @@ def kurgu(a):
     if ses_yolu.exists():
         ses_girdi += ["-i", ses_yolu]
         ms = int(t0 * 1000)
-        sf.append(f"[{k}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[an]")
+        sf.append(f"[{k}:a]aresample=44100,aformat=channel_layouts=stereo,atempo={tempo},adelay={ms}|{ms}[an]")
         katman.append("[an]")
     if not katman:
         hata("Ses yok: önce `ustune.py ses` çalıştır.")

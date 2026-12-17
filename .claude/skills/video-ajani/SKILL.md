@@ -125,4 +125,5 @@ Kullanıcı "videoyla oynama, sadece seslendirme ekle" derse montaj.py DEĞİL `
 2. `ustune.py ses <proje> --kuru` → karakter sayısı; sonra `ustune.py ses <proje>`. Anlatım videodan uzunsa metni ortadan kısalt (adım kelimelerinin görüntüyle senkronunu bozma).
 3. `ustune.py kurgu <proje>` → cikti/<proje>.mp4 (renkli emoji Noto Color Emoji ile PNG'ye çizilir).
 - Altyazı turuncu oyuncak üstünde kaybolursa `altyazi_yukseklik` ile boş alana (perde vb.) taşı.
-- Bu markada okunuş: "Elâ Toys Studio" ("Ela" değil).
+- Bu markada okunuş: "Elâ Toys Studio" ("Ela" değil). Tek harfler kısa okunur: "C Vitamini" → okunuşta "Ceee, Vitamini" (+ gosterim {"Ceee,": "C"}).
+- `anlatim.tempo` (ör. 1.045): anlatımı perdesi bozulmadan hızlandırır; eleven_v4 `speed` ayarını uygulamıyor, sığdırmak için bunu kullan.
