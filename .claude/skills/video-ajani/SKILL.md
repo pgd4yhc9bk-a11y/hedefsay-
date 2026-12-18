@@ -127,3 +127,6 @@ Kullanıcı "videoyla oynama, sadece seslendirme ekle" derse montaj.py DEĞİL `
 - Altyazı turuncu oyuncak üstünde kaybolursa `altyazi_yukseklik` ile boş alana (perde vb.) taşı.
 - Bu markada okunuş: "Elâ Toys Studio" ("Ela" değil). Tek harfler kısa okunur: "C Vitamini" → okunuşta "Ceee Vitamini" (virgülsüz; gosterim {"Ceee": "C"}). "Cee" İngilizce "Z" gibi okundu, virgül fazla duraklatıyor. Uzunluk çekimden çekime değişir: 2–3 çekim al, C→V ≈0.3–0.4 sn olanı seç, mutlaka speech-to-text ile kontrol et.
 - `anlatim.tempo` (ör. 1.045): anlatımı perdesi bozulmadan hızlandırır; eleven_v4 `speed` ayarını uygulamıyor, sığdırmak için bunu kullan.
+- ustune.py `efektler`: [{"dosya", "baslangic", "seviye"}] (ör. girişte hayvan sesleri, konuşmadan önce). Yazılar otomatik ekrana sığdırılır (≤0.88W) ve üst kenarı taşmaz; tepeli efektlerde ses seviyesi hedefe ulaşmazsa hafif kompresör devreye girer.
+- Ham çekimden video istenip üstüne ses/yazı gelecekse iki adım: montaj.py ile görüntü kurgusu (sesiz sahneler, `altyazi: false`, marka kapanışı) → ustune.py ile seslendirme + efekt + emojili yazılar (`video`: kurgu çıktısı).
+- Hayvan/ortam sesleri: tek istemde birden çok hayvan isteme (biri baskın çıkar); her hayvanı ayrı kısa efekt olarak üret, `tag_audio_events=true` ile speech-to-text'te doğrula.

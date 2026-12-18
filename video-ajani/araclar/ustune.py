@@ -76,6 +76,9 @@ def yazi_png(metin, emoji, W, hedef: Path, renk="#FFD84D", kontur="#2E1C12", gol
     for x in parcalar:
         im.alpha_composite(x, ((gw - x.width) // 2, y))
         y += x.height + ara
+    en_fazla = round(W * 0.88)  # ekrana sığdır
+    if im.width > en_fazla:
+        im = im.resize((en_fazla, round(im.height * en_fazla / im.width)), Image.LANCZOS)
     im.save(hedef)
     return hedef
 
@@ -177,7 +180,7 @@ def kurgu(a):
         olcek = "if(lt(t,0.12),0.45+0.70*t/0.12,if(lt(t,0.24),1.15-0.15*(t-0.12)/0.12,1))"
         filtre.append(f"[{n}:v]format=rgba,scale=w='trunc(iw*{olcek}/2)*2':h=-2:eval=frame,"
                       f"fade=t=out:st={max(0, d - 0.18):.3f}:d=0.18:alpha=1,setpts=PTS+{bas:.3f}/TB[y{n}]")
-        filtre.append(f"{onceki}[y{n}]overlay=x=(W-w)/2:y={round(H * yo)}-h/2:eval=frame:eof_action=pass[v{n}]")
+        filtre.append(f"{onceki}[y{n}]overlay=x=(W-w)/2:y='max({round(H * 0.035)},{round(H * yo)}-h/2)':eval=frame:eof_action=pass[v{n}]")
         onceki = f"[v{n}]"
 
     # Ses: videonun kendi sesi + anlatım, iki geçişli ses yüksekliği
@@ -193,6 +196,12 @@ def kurgu(a):
         ms = int(t0 * 1000)
         sf.append(f"[{k}:a]aresample=44100,aformat=channel_layouts=stereo,atempo={tempo},adelay={ms}|{ms}[an]")
         katman.append("[an]")
+    for j, e in enumerate(s.get("efektler", [])):  # [{"dosya", "baslangic", "seviye"}] – ör. girişte hayvan sesleri
+        ses_girdi += ["-i", p / e["dosya"]]
+        ms = int(float(e.get("baslangic", 0)) * 1000)
+        sf.append(f"[{k + (1 if ses_yolu.exists() else 0) + j}:a]aresample=44100,aformat=channel_layouts=stereo,"
+                  f"volume={e.get('seviye', 0.8)},adelay={ms}|{ms}[ef{j}]")
+        katman.append(f"[ef{j}]")
     if not katman:
         hata("Ses yok: önce `ustune.py ses` çalıştır.")
     sf.append(f"{''.join(katman)}amix=inputs={len(katman)}:normalize=0,apad,atrim=0:{toplam:.3f}[ham]")
@@ -203,6 +212,14 @@ def kurgu(a):
     m = re.findall(r"I:\s+(-?[\d.]+) LUFS", olc)
     fark = float(s.get("ses_yuksekligi", -14)) - float(m[-1]) if m else 0.0
     karisim = calisma / "karisim.m4a"
+    if fark > 1.5:  # tepeler (efekt, hayvan sesi) yüzünden hedefe ulaşılamıyorsa hafif sıkıştır, yeniden ölç
+        sik = calisma / "karisim_sik.wav"
+        ff("-i", ham, "-af", "acompressor=threshold=0.1:ratio=3:attack=5:release=150:makeup=1", sik)
+        olc = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(sik), "-af", "ebur128", "-f", "null", "-"],
+                             capture_output=True, text=True).stderr
+        m = re.findall(r"I:\s+(-?[\d.]+) LUFS", olc)
+        fark = float(s.get("ses_yuksekligi", -14)) - float(m[-1]) if m else fark
+        ham = sik
     ff("-i", ham, "-af", f"volume={fark:.2f}dB,alimiter=limit=0.74:attack=2:release=50:level=0",
        "-c:a", "aac", "-b:a", "192k", karisim)
 
